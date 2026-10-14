@@ -76,7 +76,6 @@ public class TaxonomyCreator implements Serializable {
     protected void setCurrentEntry(ClassifiableEntry p) {
         pTax.getCurrent().clear();
         pTax.getCurrent().setSample(p, true);
-        pTax.getCurrent().add(true, pTax.getTopVertex());
         curEntry = p;
     }
 
