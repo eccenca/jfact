@@ -1,0 +1,21 @@
+# Changelog
+
+Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its `version5` branch at a800202 (after the 5.0.3 release). Upstream JFact has no changelog; its changes are in the commit history.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+
+### Fixed
+
+- Two classes with the same definition were found to be one below the other instead of equivalent: every class got owl:Thing as a parent before classification, so the search for its subclasses could stop too early ([#16](https://github.com/owlcs/jfact/issues/16)).
+- Subsumptions were missing from the class hierarchy, e.g. `giraffe SubClassOf vegetarian`, although `isEntailed` before classification found them: the cached model of a node only had the first concept of its label ([#26](https://github.com/owlcs/jfact/issues/26)).
+- Wrong subsumptions with datatype restrictions: a negated restriction such as `not xsd:integer[>= 400]` was treated as `not xsd:integer`, so `C SubClassOf (p some xsd:integer)` implied `C SubClassOf (p some xsd:integer[>= 400])` ([#27](https://github.com/owlcs/jfact/issues/27)).
+- After the class hierarchy was computed, `isEntailed(SubClassOf(C D))` for named classes returned true for any two different classes and false for `C SubClassOf C` (no upstream issue yet).
+- With inverse roles and number restrictions (e.g. functional and inverse functional properties), satisfiability depended on the order of expansion, which varied between runs: unsatisfiable classes were found satisfiable in about half of the runs. A node could be blocked although its blocker lacked the successors that blocking condition B4 requires (no upstream issue yet).
+- `owl:rational` literals in their lexical form `numerator/denominator` (e.g. `"5/8"^^owl:rational`) failed with a `NumberFormatException` ([#3](https://github.com/owlcs/jfact/issues/3)).
+- Logging to a stream failed with a `StackOverflowError` at the first line end ([#13](https://github.com/owlcs/jfact/issues/13)).
+
+### Changed
+
+- The JUnit 5 tests run again: Surefire 2.19.1 found none of them, so no tests had run since the move to JUnit 5.
