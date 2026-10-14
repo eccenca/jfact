@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Equal values of different numeric datatypes were taken for different values, e.g. `"3"^^xsd:int` and `"3"^^xsd:integer`, so a consistent ontology could be found inconsistent, e.g. with a functional data property. The datatypes derived from owl:real (`owl:rational`, `xsd:decimal`, `xsd:integer`, `xsd:int` etc.) share one value space; `xsd:float` and `xsd:double` keep their own (no upstream issue yet).
+
 ## [5.0.4-eccenca.1] 2026-10-14
 
 ### Fixed
