@@ -4,7 +4,11 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [5.0.4-eccenca.3] 2026-10-14
+
+### Fixed
+
+- Property values through inverse properties failed, e.g. for `p` with `InverseObjectProperties(p q)`, and so did those of the super-properties of `p`: an inverse role could become the representative of told role synonyms. This is a regression in the `version5` branch after JFact 5.0.3 (commit 348d6ce); 5.0.3 itself is not affected (no upstream issue yet).
 
 ## [5.0.4-eccenca.2] 2026-10-14
 
