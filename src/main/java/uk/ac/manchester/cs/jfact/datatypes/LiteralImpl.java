@@ -6,6 +6,7 @@ package uk.ac.manchester.cs.jfact.datatypes;
  This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details.
  You should have received a copy of the GNU Lesser General Public License along with this library; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA*/
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -82,6 +83,12 @@ class LiteralImpl<T extends Comparable<T>> implements Literal<T>, Serializable {
             if (plainLiterals(other)) {
                 return this.value.replace("@", "").equals(other.value().replace("@", ""));
             }
+            BigDecimal real = realValue(this);
+            BigDecimal otherReal = realValue(other);
+            if (real != null && otherReal != null) {
+                // e.g. "3"^^xsd:int and "3.0"^^xsd:decimal are the same value
+                return real.compareTo(otherReal) == 0;
+            }
             return this.type.equals(other.getDatatypeExpression())
                 && this.typedValue().equals(other.typedValue());
         }
@@ -100,6 +107,34 @@ class LiteralImpl<T extends Comparable<T>> implements Literal<T>, Serializable {
         if (type.equals(DatatypeFactory.PLAINLITERAL) || type.equals(DatatypeFactory.STRING)) {
             return DatatypeFactory.PLAINLITERAL.hashCode() + this.value.replace("@", "").hashCode();
         }
+        BigDecimal real = realValue(this);
+        if (real != null) {
+            // consistent with equals(): the same for equal values of different datatypes
+            return real.signum() == 0 ? 0 : real.stripTrailingZeros().hashCode();
+        }
         return this.type.hashCode() + this.typedValue().hashCode();
+    }
+
+    /**
+     * The datatypes derived from owl:real (owl:rational, xsd:decimal, xsd:integer, xsd:int etc.)
+     * share one value space, so their literals are compared by value; xsd:float and xsd:double
+     * have value spaces of their own.
+     *
+     * @param l literal
+     * @return the value of l if its datatype is owl:real or derived from it, else null
+     */
+    @Nullable
+    static BigDecimal realValue(Literal<?> l) {
+        Datatype<?> t = l.getDatatypeExpression();
+        if (!t.equals(DatatypeFactory.REAL) && !t.isSubType(DatatypeFactory.REAL)) {
+            return null;
+        }
+        try {
+            Object v = l.typedValue();
+            return v instanceof Number ? new BigDecimal(v.toString()) : null;
+        } catch (@SuppressWarnings("unused") RuntimeException e) {
+            // not a valid lexical form: no value to compare
+            return null;
+        }
     }
 }

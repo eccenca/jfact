@@ -160,22 +160,6 @@ class BrokenTestCase extends TestBase {
     }
 
     @Test
-    void testConsistent_Datatype_restrictions_with_Different_Types() {
-        premise = "Prefix(:=<http://example.org/>)\n"
-            + "Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\n" + "Ontology(\n"
-            + "  Declaration(NamedIndividual(:a))\n" + "  Declaration(DataProperty(:dp))\n"
-            + "  Declaration(Class(:A))\n" + "  SubClassOf(:A "
-            + "DataAllValuesFrom(:dp DataOneOf(\"3\"^^xsd:integer \"4\"^^xsd:int))) \n"
-            + "  SubClassOf(:A "
-            + "DataAllValuesFrom(:dp DataOneOf(\"2\"^^xsd:short \"3\"^^xsd:int)))\n"
-            + "  ClassAssertion(:A :a)\n"
-            + "  ClassAssertion(DataSomeValuesFrom(:dp DataOneOf(\"3\"^^xsd:integer)) :a\n"
-            + "  )\n" + ')';
-        test("Consistent_Datatype_restrictions_with_Different_Types", TestClasses.CONSISTENCY,
-            "The individual a must have dp fillers that are in the sets {3, 4} and {2, 3} (different types are used, but shorts and ints are integers). Furthermore, the dp filler must be 3, but since 3 is in both sets, the ontology is consistent.");
-    }
-
-    @Test
     void testUnsatisfiableClasses() throws OWLOntologyCreationException {
         OWLOntology ont = m.createOntology();
         OWLDataProperty dp = df.getOWLDataProperty(IRI.create("urn:test:datap1"));

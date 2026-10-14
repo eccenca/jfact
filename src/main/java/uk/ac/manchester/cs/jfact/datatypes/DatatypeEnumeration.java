@@ -152,7 +152,9 @@ public class DatatypeEnumeration<R extends Comparable<R>>
 
     @Override
     public boolean isCompatible(Literal<?> l) {
-        return this.literals.contains(l) && this.host.isCompatible(l.getDatatypeExpression());
+        // literals derived from owl:real are equal by value, whatever their datatypes
+        return this.literals.contains(l) && (LiteralImpl.realValue(l) != null
+            || this.host.isCompatible(l.getDatatypeExpression()));
     }
 
     @Override
