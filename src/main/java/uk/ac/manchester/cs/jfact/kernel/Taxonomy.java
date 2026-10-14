@@ -83,7 +83,7 @@ public class Taxonomy implements Serializable {
      *        onlyDirect
      * @param upDirection
      *        upDirection
-     * @return false if actor does not apply
+     * @return false if actor does not apply to a node, i.e., SupConceptActor found its entry
      */
     @PortedFrom(file = "Taxonomy.h", name = "getRelativesInfo")
     public boolean getRelativesInfo(TaxonomyVertex node, SupConceptActor actor, boolean needCurrent, boolean onlyDirect,
@@ -110,11 +110,7 @@ public class Taxonomy implements Serializable {
                     if (!isVisited(_node)) {
                         // label node as visited
                         setVisited(_node);
-                        // if current node processed OK and there is no need to
-                        // continue -- exit
-                        // if node is NOT processed for some reasons -- go to
-                        // another level
-                        if (!actor.apply(_node) && onlyDirect) {
+                        if (!actor.apply(_node)) {
                             return false;
                         }
                         if (onlyDirect) {
