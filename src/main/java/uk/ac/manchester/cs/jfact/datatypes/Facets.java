@@ -98,7 +98,7 @@ public class Facets implements Serializable {
             }
             try {
                 if (value instanceof String) {
-                    return new BigDecimal((String) value);
+                    return RATIONALDatatype.parseRational((String) value);
                 }
                 if (value instanceof Number) {
                     return new BigDecimal(value.toString());
