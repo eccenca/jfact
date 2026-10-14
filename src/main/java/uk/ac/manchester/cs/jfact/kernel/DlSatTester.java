@@ -1585,7 +1585,7 @@ public class DlSatTester implements Serializable {
         List<DepSet> deps = new ArrayList<>();
         newNodeCache.clear();
         if (Stream.concat(node.simpleConcepts().stream(), node.complexConcepts().stream())
-            .anyMatch(p -> doCacheNodeCheck(deps, p))) {
+            .allMatch(p -> doCacheNodeCheck(deps, p))) {
             // all concepts in label are mergable; now try to add input arc
             newNodeEdges.clear();
             newNodeEdges.initRolesFromArcs(node);
