@@ -21,6 +21,16 @@ final class RoleCompare implements Serializable {
 
     @PortedFrom(file = "tRole.cpp", name = "compare")
     public static int compare(@Nullable Role p, @Nullable Role q) {
-        return Integer.compare(verifyNotNull(p).getId(), verifyNotNull(q).getId());
+        // named roles (positive ids) before inverse roles (negative ids), as in FaCT++: the first
+        // of told synonyms becomes their representative
+        int n = verifyNotNull(p).getId();
+        int m = verifyNotNull(q).getId();
+        if (n > 0 && m < 0) {
+            return -1;
+        }
+        if (n < 0 && m > 0) {
+            return 1;
+        }
+        return Integer.compare(Math.abs(n), Math.abs(m));
     }
 }
