@@ -76,6 +76,16 @@ public class DataTypeSituation<R extends Comparable<R>> implements Serializable 
         return this.type;
     }
 
+    /** @return the constraints on the value, which all hold */
+    Set<DepInterval<R>> getConstraints() {
+        return this.constraints;
+    }
+
+    /** @return the literals of an enumeration type, one of which is the value */
+    List<Literal<?>> getLiterals() {
+        return this.literals;
+    }
+
     /**
      * add restrictions [POS]INT to intervals
      * 

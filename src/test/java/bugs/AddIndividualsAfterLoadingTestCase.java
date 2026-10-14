@@ -66,6 +66,8 @@ class AddIndividualsAfterLoadingTestCase extends TestBase {
         OWLNamedIndividual i = df.getOWLNamedIndividual("urn:test#i");
         o.add(df.getOWLDataPropertyRangeAxiom(p, floatType));
         o.add(df.getOWLDataPropertyAssertionAxiom(p, i, 19.0F));
+        // without it, i could have other values of p, above 20, and would not be an instance
+        o.add(df.getOWLFunctionalDataPropertyAxiom(p));
         OWLFacetRestriction fLess20 = df.getOWLFacetRestriction(OWLFacet.MAX_INCLUSIVE, 20f);
         OWLReasoner r = factory().createReasoner(o);
         r.precomputeInferences(InferenceType.CLASS_HIERARCHY);
