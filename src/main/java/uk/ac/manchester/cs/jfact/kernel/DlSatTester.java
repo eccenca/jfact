@@ -1914,10 +1914,9 @@ public class DlSatTester implements Serializable {
             }
             DLVertex v = dlHeap.get(curConceptConcept);
             logAdapter.print(v.getType());
-            if (v.getConcept() != null) {
+            if (v.hasConcept()) {
                 logAdapter.print("(", v.getConcept().getIRI(), ")");
             }
-            logAdapter.print("}:");
             logAdapter.print("}:");
         }
     }

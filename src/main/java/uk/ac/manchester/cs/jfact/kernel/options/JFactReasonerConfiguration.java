@@ -1078,19 +1078,19 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
 
         @Override
         public LogAdapter print(byte i) {
-            this.print(i);
+            out.print(i);
             return this;
         }
 
         @Override
         public LogAdapter print(char i) {
-            this.print(i);
+            out.print(i);
             return this;
         }
 
         @Override
         public LogAdapter print(short i) {
-            this.print(i);
+            out.print(i);
             return this;
         }
 
