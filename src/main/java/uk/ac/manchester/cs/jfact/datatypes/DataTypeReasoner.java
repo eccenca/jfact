@@ -5,10 +5,14 @@ package uk.ac.manchester.cs.jfact.datatypes;
  This library is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation; either version 2.1 of the License, or (at your option) any later version.
  This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details.
  You should have received a copy of the GNU Lesser General Public License along with this library; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA*/
+import static uk.ac.manchester.cs.jfact.datatypes.DatatypeClashes.DT_C_IT;
+import static uk.ac.manchester.cs.jfact.datatypes.DatatypeClashes.DT_C_MM;
 import static uk.ac.manchester.cs.jfact.datatypes.DatatypeClashes.DT_TT;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -20,6 +24,7 @@ import javax.annotation.Nullable;
 
 import conformance.Original;
 import conformance.PortedFrom;
+import uk.ac.manchester.cs.jfact.datatypes.DataTypeSituation.DepInterval;
 import uk.ac.manchester.cs.jfact.dep.DepSet;
 import uk.ac.manchester.cs.jfact.helpers.Templates;
 import uk.ac.manchester.cs.jfact.helpers.UnreachableSituationException;
@@ -34,6 +39,9 @@ public final class DataTypeReasoner implements Serializable {
     /** map Type.pName.Type appearance */
     @PortedFrom(file = "DataReasoning.h", name = "Map")
     private final Map<Datatype<?>, DataTypeSituation<?>> map = new HashMap<>();
+    /** negated datatype restrictions, e.g. not xsd:integer[>= 400] */
+    @Original
+    private final List<Negation> negations = new ArrayList<>();
     /** dep-set for the clash for *all* the types */
     @PortedFrom(file = "DataReasoning.h", name = "clashDep")
     private Optional<DepSet> clashDep = Optional.empty();
@@ -118,8 +126,15 @@ public final class DataTypeReasoner implements Serializable {
             case DATAVALUE:
                 return dataValue(positive, ((LiteralEntry) entry).getLiteral(), dep);
             case DATAEXPR:
-                return dataExpression(positive,
-                    ((DatatypeEntry) entry).getDatatype().asExpression(), dep);
+                DatatypeExpression<?> expression =
+                    ((DatatypeEntry) entry).getDatatype().asExpression();
+                if (!positive && isRestriction(expression)) {
+                    // not D[facets] is not "not D": the value can still be a D outside the
+                    // facets. Checked against the positive types in checkClash().
+                    negations.add(new Negation(expression, dep));
+                    return false;
+                }
+                return dataExpression(positive, expression, dep);
             case AND:
                 return false;
             case BAD:
@@ -200,6 +215,10 @@ public final class DataTypeReasoner implements Serializable {
     /** @return true if clash */
     @PortedFrom(file = "DataReasoning.h", name = "checkClash")
     public boolean checkClash() {
+        return checkTypeClash() || checkNegationClash();
+    }
+
+    private boolean checkTypeClash() {
         int size = map.size();
         if (size == 0) {
             // empty, nothing to do
@@ -338,5 +357,254 @@ public final class DataTypeReasoner implements Serializable {
             return true;
         }
         return false;
+    }
+
+    /**
+     * @param e datatype expression
+     * @return true if e restricts its host type with facets, so that its negation is not the
+     *         negation of the host type
+     */
+    private static boolean isRestriction(DatatypeExpression<?> e) {
+        return !(e instanceof DatatypeEnumeration) && !(e instanceof DatatypeNegation)
+            && (!e.getKnownNumericFacetValues().isEmpty()
+                || !e.getKnownNonNumericFacetValues().isEmpty());
+    }
+
+    /**
+     * Check the negated restrictions against the types the value has: a clash if no value of such
+     * a type is left outside the negated restrictions. Where this can't be decided (e.g. for
+     * string facets), there is no clash: a missed clash only makes the reasoner incomplete.
+     *
+     * @return true if clash
+     */
+    @Original
+    private boolean checkNegationClash() {
+        if (negations.isEmpty()) {
+            return false;
+        }
+        for (DataTypeSituation<?> s : map.values()) {
+            if (s.hasPType() && (s.getType() instanceof DatatypeEnumeration
+                ? allLiteralsNegated(s) : intervalNegated(s))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param s an enumeration the value is one of
+     * @return true if every literal of the enumeration is in a negated restriction
+     */
+    private boolean allLiteralsNegated(DataTypeSituation<?> s) {
+        if (s.getLiterals().isEmpty()) {
+            return false;
+        }
+        DepSet dep = s.getPType();
+        for (Literal<?> l : s.getLiterals()) {
+            Optional<Negation> n =
+                negations.stream().filter(x -> x.expression.isCompatible(l)).findAny();
+            if (!n.isPresent()) {
+                return false;
+            }
+            dep = DepSet.plus(dep, n.get().dep);
+        }
+        reportClash(dep, DT_C_IT);
+        return true;
+    }
+
+    /**
+     * @param s a type the value has, with its constraints
+     * @return true if nothing of the type's constraints is left outside the negated restrictions
+     */
+    private boolean intervalNegated(DataTypeSituation<?> s) {
+        Datatype<?> type = s.getType();
+        DepSet dep = s.getPType();
+        if (!type.isNumericDatatype()) {
+            // only the same restriction, negated, can be decided
+            for (DepInterval<?> c : s.getConstraints()) {
+                for (Negation n : negations) {
+                    if (c.e != null && c.e.equals(n.expression)) {
+                        reportClash(DepSet.plus(DepSet.plus(dep, c.locDep), n.dep), DT_C_MM);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        List<Interval> left = new ArrayList<>();
+        Interval positive = Interval.of(type.getKnownNumericFacetValues());
+        if (positive == null) {
+            return false;
+        }
+        for (DepInterval<?> c : s.getConstraints()) {
+            if (c.e == null) {
+                continue;
+            }
+            Interval i = c.e instanceof DatatypeEnumeration || c.e instanceof DatatypeNegation
+                ? null : Interval.of(c.e.getKnownNumericFacetValues());
+            if (i == null) {
+                return false;
+            }
+            positive = positive.intersect(i);
+            dep = DepSet.plus(dep, c.locDep);
+        }
+        left.add(positive);
+        boolean integers = type.isSubType(DatatypeFactory.INTEGER);
+        boolean applied = false;
+        for (Negation n : negations) {
+            // a negation over a supertype also excludes values of this type
+            if (!n.expression.isNumericDatatype()
+                || !type.isSubType(n.expression.getHostType())) {
+                continue;
+            }
+            Interval excluded = Interval.of(n.expression.getKnownNumericFacetValues());
+            if (excluded == null) {
+                continue;
+            }
+            List<Interval> remaining = new ArrayList<>();
+            for (Interval i : left) {
+                i.minus(excluded).stream().filter(x -> !x.isEmpty(integers))
+                    .forEach(remaining::add);
+            }
+            left = remaining;
+            dep = DepSet.plus(dep, n.dep);
+            applied = true;
+        }
+        if (applied && left.isEmpty()) {
+            reportClash(dep, DT_C_MM);
+            return true;
+        }
+        return false;
+    }
+
+    /** a negated datatype restriction and its dep-set */
+    @Original
+    private static final class Negation implements Serializable {
+
+        final DatatypeExpression<?> expression;
+        final DepSet dep;
+
+        Negation(DatatypeExpression<?> expression, DepSet dep) {
+            this.expression = expression;
+            this.dep = dep;
+        }
+    }
+
+    /** an interval of numbers; a null bound is unbounded */
+    @Original
+    private static final class Interval {
+
+        @Nullable
+        final BigDecimal min;
+        final boolean minInclusive;
+        @Nullable
+        final BigDecimal max;
+        final boolean maxInclusive;
+
+        Interval(@Nullable BigDecimal min, boolean minInclusive, @Nullable BigDecimal max,
+            boolean maxInclusive) {
+            this.min = min;
+            this.minInclusive = minInclusive;
+            this.max = max;
+            this.maxInclusive = maxInclusive;
+        }
+
+        /**
+         * @param facets numeric facet values
+         * @return the interval they allow, or null if a value is not a number
+         */
+        @SuppressWarnings("rawtypes")
+        @Nullable
+        static Interval of(Map<Facet, Comparable> facets) {
+            BigDecimal minIn = number(facets.get(Facets.minInclusive));
+            BigDecimal minEx = number(facets.get(Facets.minExclusive));
+            BigDecimal maxIn = number(facets.get(Facets.maxInclusive));
+            BigDecimal maxEx = number(facets.get(Facets.maxExclusive));
+            if (minIn == null && facets.get(Facets.minInclusive) != null
+                || minEx == null && facets.get(Facets.minExclusive) != null
+                || maxIn == null && facets.get(Facets.maxInclusive) != null
+                || maxEx == null && facets.get(Facets.maxExclusive) != null) {
+                return null;
+            }
+            return new Interval(minIn, true, maxIn, true)
+                .intersect(new Interval(minEx, false, maxEx, false));
+        }
+
+        @Nullable
+        private static BigDecimal number(@Nullable Comparable<?> value) {
+            if (value == null) {
+                return null;
+            }
+            try {
+                Comparable<?> n = Facets.minInclusive.parseNumber(value);
+                return n instanceof BigDecimal ? (BigDecimal) n : null;
+            } catch (@SuppressWarnings("unused") RuntimeException e) {
+                return null;
+            }
+        }
+
+        Interval intersect(Interval o) {
+            BigDecimal lo = min;
+            boolean loIn = minInclusive;
+            if (o.min != null) {
+                int c = lo == null ? -1 : lo.compareTo(o.min);
+                if (c < 0) {
+                    lo = o.min;
+                    loIn = o.minInclusive;
+                } else if (c == 0) {
+                    loIn = loIn && o.minInclusive;
+                }
+            }
+            BigDecimal hi = max;
+            boolean hiIn = maxInclusive;
+            if (o.max != null) {
+                int c = hi == null ? 1 : hi.compareTo(o.max);
+                if (c > 0) {
+                    hi = o.max;
+                    hiIn = o.maxInclusive;
+                } else if (c == 0) {
+                    hiIn = hiIn && o.maxInclusive;
+                }
+            }
+            return new Interval(lo, loIn, hi, hiIn);
+        }
+
+        /**
+         * @param o excluded interval
+         * @return the parts of this interval below and above o
+         */
+        List<Interval> minus(Interval o) {
+            List<Interval> parts = new ArrayList<>(2);
+            if (o.min != null) {
+                parts.add(intersect(new Interval(null, false, o.min, !o.minInclusive)));
+            }
+            if (o.max != null) {
+                parts.add(intersect(new Interval(o.max, !o.maxInclusive, null, false)));
+            }
+            return parts;
+        }
+
+        /**
+         * @param integers true if only integers are values
+         * @return true if the interval contains no value
+         */
+        boolean isEmpty(boolean integers) {
+            if (min == null || max == null) {
+                return false;
+            }
+            if (integers) {
+                BigDecimal lo = min.setScale(0, RoundingMode.CEILING);
+                if (!minInclusive && lo.compareTo(min) == 0) {
+                    lo = lo.add(BigDecimal.ONE);
+                }
+                BigDecimal hi = max.setScale(0, RoundingMode.FLOOR);
+                if (!maxInclusive && hi.compareTo(max) == 0) {
+                    hi = hi.subtract(BigDecimal.ONE);
+                }
+                return lo.compareTo(hi) > 0;
+            }
+            int c = min.compareTo(max);
+            return c > 0 || c == 0 && !(minInclusive && maxInclusive);
+        }
     }
 }
