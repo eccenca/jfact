@@ -742,7 +742,7 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
             DLVertex v = dag.get(bp);
             if (v.getType() == FORALL && bp < 0) {
                 // (some T E) \in L(w')
-                if (!b4(1, v.getRole(), -v.getConceptIndex())) {
+                if (!b4(p, 1, v.getRole(), -v.getConceptIndex())) {
                     return false;
                 }
             } else if (v.getType() == LE) {
@@ -753,7 +753,7 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
                     }
                 } else {
                     // (>= m T E) \in L(w')
-                    if (!b4(v.getNumberGE(), v.getRole(), v.getConceptIndex())) {
+                    if (!b4(p, v.getNumberGE(), v.getRole(), v.getConceptIndex())) {
                         return false;
                     }
                 }
@@ -852,13 +852,14 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
     /**
      * check if B4 holds for(>= m T.E)\in w'(p is a candidate for blocker)
      * 
+     * @param p completion tree
      * @param m level
      * @param t role
      * @param e filler
      * @return true if candidate
      */
     @PortedFrom(file = "Blocking.cpp", name = "B4")
-    private boolean b4(int m, Role t, int e) {
+    private boolean b4(DlCompletionTree p, int m, Role t, int e) {
         assert hasParent();
         // when (>= m T E) \in L(w') then
         // b)w is an inv(T)succ of v and E\in L(v)and m == 1 or
@@ -866,9 +867,9 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
             return true;
         }
         // a)w' has at least m T-succ z with E\in L(z)
-        // check all sons
+        // check all sons of w'
         AtomicInteger n = new AtomicInteger(0);
-        return neighbour.stream().anyMatch(q ->
+        return p.neighbour.stream().anyMatch(q ->
         // check if node has enough successors
         q.isSuccEdge() && q.isNeighbour(t) && q.getArcEnd().isLabelledBy(e)
             && n.incrementAndGet() >= m);
