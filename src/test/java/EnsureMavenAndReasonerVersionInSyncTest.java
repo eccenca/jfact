@@ -20,7 +20,9 @@ class EnsureMavenAndReasonerVersionInSyncTest extends TestBase {
         Document d =
             DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File("pom.xml"));
         String mavenVersion = ((Element) ((Element) d.getElementsByTagName("project").item(0))
-            .getElementsByTagName("version").item(1)).getTextContent();
+            .getElementsByTagName("version").item(1)).getTextContent()
+            // a fork's qualifier, e.g. 5.0.4-eccenca.1, is not part of the reasoner version
+            .replaceFirst("-.*", "");
         Version rVersion = r.getReasonerVersion();
         String reasonerVersion =
             rVersion.getMajor() + "." + rVersion.getMinor() + "." + rVersion.getPatch();
