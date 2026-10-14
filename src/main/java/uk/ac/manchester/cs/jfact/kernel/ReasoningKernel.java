@@ -517,10 +517,15 @@ public class ReasoningKernel implements Serializable {
             // unclassified => do via SAT test
             return getTBox().isSubHolds(c, d);
         }
-        // classified => do the taxonomy traversal
-        SupConceptActor actor = new SupConceptActor(d);
+        // classified => do the taxonomy traversal; the actor stops it if it finds D
         Taxonomy tax = getCTaxonomy();
-        return tax.getRelativesInfo(verifyNotNull(c.getTaxVertex()), actor, true, false, true);
+        TaxonomyVertex cVertex = verifyNotNull(c.getTaxVertex());
+        if (cVertex.equals(tax.getBottomVertex())) {
+            // C is unsatisfiable
+            return true;
+        }
+        SupConceptActor actor = new SupConceptActor(d);
+        return !tax.getRelativesInfo(cVertex, actor, true, false, true);
     }
 
     /**
