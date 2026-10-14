@@ -4,7 +4,7 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [5.0.4-eccenca.1] 2026-10-14
 
 ### Fixed
 
@@ -19,3 +19,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - The JUnit 5 tests run again: Surefire 2.19.1 found none of them, so no tests had run since the move to JUnit 5.
+- Builds with current Maven versions: maven-javadoc-plugin 2.10.4 could not be loaded and failed the build.
