@@ -1,0 +1,114 @@
+Prefix(:=<urn:SpecialGetOntology:Consistentbutallunsat#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:SpecialGetOntology:Consistentbutallunsat>
+
+Declaration(Class(<http://example.com/a>))
+Declaration(Class(<http://example.com/b>))
+Declaration(Class(<http://example.com/c>))
+Declaration(Class(<http://example.com/d>))
+Declaration(Class(<http://example.com/e>))
+Declaration(ObjectProperty(<http://example.com/p>))
+Declaration(ObjectProperty(<http://example.com/q>))
+Declaration(ObjectProperty(<http://example.com/r>))
+Declaration(ObjectProperty(<http://example.com/s>))
+Declaration(ObjectProperty(<http://example.com/t>))
+Declaration(ObjectProperty(<http://example.com/v>))
+Declaration(ObjectProperty(<http://example.com/w>))
+Declaration(ObjectProperty(<http://example.com/z>))
+Declaration(NamedIndividual(<http://example.com/i1>))
+Declaration(NamedIndividual(<http://example.com/i2>))
+Declaration(NamedIndividual(<http://example.com/i3>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://example.com/p> (<http://example.com/p>)
+
+InverseObjectProperties(<http://example.com/s> <http://example.com/p>)
+FunctionalObjectProperty(<http://example.com/p>)
+InverseFunctionalObjectProperty(<http://example.com/p>)
+
+# Object Property: <http://example.com/q> (<http://example.com/q>)
+
+InverseObjectProperties(<http://example.com/z> <http://example.com/q>)
+FunctionalObjectProperty(<http://example.com/q>)
+InverseFunctionalObjectProperty(<http://example.com/q>)
+
+# Object Property: <http://example.com/r> (<http://example.com/r>)
+
+InverseObjectProperties(<http://example.com/r> <http://example.com/w>)
+FunctionalObjectProperty(<http://example.com/r>)
+InverseFunctionalObjectProperty(<http://example.com/r>)
+
+# Object Property: <http://example.com/s> (<http://example.com/s>)
+
+FunctionalObjectProperty(<http://example.com/s>)
+InverseFunctionalObjectProperty(<http://example.com/s>)
+
+# Object Property: <http://example.com/t> (<http://example.com/t>)
+
+InverseObjectProperties(<http://example.com/v> <http://example.com/t>)
+FunctionalObjectProperty(<http://example.com/t>)
+InverseFunctionalObjectProperty(<http://example.com/t>)
+
+# Object Property: <http://example.com/v> (<http://example.com/v>)
+
+FunctionalObjectProperty(<http://example.com/v>)
+InverseFunctionalObjectProperty(<http://example.com/v>)
+
+# Object Property: <http://example.com/w> (<http://example.com/w>)
+
+FunctionalObjectProperty(<http://example.com/w>)
+InverseFunctionalObjectProperty(<http://example.com/w>)
+
+# Object Property: <http://example.com/z> (<http://example.com/z>)
+
+FunctionalObjectProperty(<http://example.com/z>)
+InverseFunctionalObjectProperty(<http://example.com/z>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.com/a> (<http://example.com/a>)
+
+SubClassOf(<http://example.com/a> ObjectUnionOf(ObjectOneOf(<http://example.com/i1>) ObjectOneOf(<http://example.com/i2>) ObjectOneOf(<http://example.com/i3>)))
+SubClassOf(<http://example.com/a> ObjectSomeValuesFrom(<http://example.com/s> <http://example.com/e>))
+SubClassOf(<http://example.com/a> ObjectSomeValuesFrom(<http://example.com/t> <http://example.com/b>))
+DisjointClasses(<http://example.com/a> <http://example.com/b>)
+DisjointClasses(<http://example.com/a> <http://example.com/c>)
+DisjointClasses(<http://example.com/a> <http://example.com/e>)
+
+# Class: <http://example.com/b> (<http://example.com/b>)
+
+SubClassOf(<http://example.com/b> ObjectSomeValuesFrom(<http://example.com/v> <http://example.com/a>))
+SubClassOf(<http://example.com/b> ObjectSomeValuesFrom(<http://example.com/w> <http://example.com/c>))
+DisjointClasses(<http://example.com/b> <http://example.com/c>)
+DisjointClasses(<http://example.com/b> <http://example.com/e>)
+
+# Class: <http://example.com/c> (<http://example.com/c>)
+
+SubClassOf(<http://example.com/c> ObjectSomeValuesFrom(<http://example.com/r> <http://example.com/b>))
+DisjointClasses(<http://example.com/c> <http://example.com/e>)
+
+# Class: <http://example.com/d> (<http://example.com/d>)
+
+EquivalentClasses(<http://example.com/d> ObjectUnionOf(<http://example.com/b> <http://example.com/c>))
+SubClassOf(<http://example.com/d> ObjectSomeValuesFrom(<http://example.com/z> <http://example.com/e>))
+DisjointClasses(<http://example.com/d> <http://example.com/e>)
+
+# Class: <http://example.com/e> (<http://example.com/e>)
+
+SubClassOf(<http://example.com/e> ObjectSomeValuesFrom(<http://example.com/p> <http://example.com/a>))
+SubClassOf(<http://example.com/e> ObjectSomeValuesFrom(<http://example.com/q> <http://example.com/d>))
+
+
+
+)
