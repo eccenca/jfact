@@ -1442,10 +1442,37 @@ public class ReasoningKernel implements Serializable {
     public <T extends Expression> TaxonomyActor<T> getTypes(IndividualName i, boolean direct,
         TaxonomyActor<T> actor) {
         realiseKB();
-        setUpCache(getExpressionManager().oneOf(i), CLASSIFIED);
+        TaxonomyVertex vertex = realisedVertex(i);
+        if (vertex == null) {
+            setUpCache(getExpressionManager().oneOf(i), CLASSIFIED);
+            vertex = cachedVertex;
+        }
         actor.clear();
-        getCTaxonomy().getRelativesInfo(cachedVertex, actor, true, direct, true);
+        getCTaxonomy().getRelativesInfo(vertex, actor, true, direct, true);
         return actor;
+    }
+
+    /**
+     * Realisation has put every individual of the KB into the taxonomy, so its types can be read
+     * from there. Classifying the query {i} instead runs a satisfiability test over the whole
+     * completion graph, which has a node per individual: asking for the types of all individuals
+     * was quadratic.
+     * 
+     * @param i individual
+     * @return taxonomy vertex of the realised individual, or null if it is not in the taxonomy
+     */
+    @Original
+    @Nullable
+    private TaxonomyVertex realisedVertex(IndividualName i) {
+        ClassifiableEntry entry = getTBox().getCI(e(i));
+        if (!(entry instanceof Individual)) {
+            return null;
+        }
+        Individual ind = ClassifiableEntry.resolveSynonym((Individual) entry);
+        if (ind.isFresh()) {
+            return null;
+        }
+        return ind.getTaxVertex();
     }
 
     /**
