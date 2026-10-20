@@ -17,6 +17,7 @@ import javax.annotation.Nullable;
 
 import org.semanticweb.owlapitools.decomposition.Signature;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.jfact.helpers.LogAdapter;
 import uk.ac.manchester.cs.jfact.helpers.Templates;
@@ -348,6 +349,17 @@ public class TaxonomyCreator implements Serializable {
         prepareTS(p);
     }
 
+    /**
+     * @param cur entry about to be classified
+     * @return an entry that has to be classified before CUR although it isn't a told subsumer of
+     *         it, or null
+     */
+    @Original
+    @Nullable
+    protected ClassifiableEntry classifyFirst(ClassifiableEntry cur) {
+        return null;
+    }
+
     @Override
     public String toString() {
         StringBuilder o = new StringBuilder();
@@ -371,6 +383,13 @@ public class TaxonomyCreator implements Serializable {
         // we just found that TS forms a cycle -- return stop-marker
         if (waitStack.contains(cur)) {
             return cur;
+        }
+        // an entry that the classification of CUR needs to be classified first, as a told
+        // subsumer would be
+        ClassifiableEntry first = classifyFirst(cur);
+        if (first != null && !first.isClassified() && !first.isNonClassifiable()
+            && !waitStack.contains(first)) {
+            prepareTS(first);
         }
         // starting from the topmost entry
         addTop(cur);
