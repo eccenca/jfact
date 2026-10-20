@@ -20,6 +20,7 @@ import javax.annotation.Nullable;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapitools.decomposition.Signature;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.jfact.helpers.Templates;
 import uk.ac.manchester.cs.jfact.kernel.Concept.CTTag;
@@ -463,8 +464,12 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
             if (tBox.isBlockedInd(curI)) {
                 // check whether current entry is the same as another individual
                 Individual syn = tBox.getBlockingInd(curI);
-                TaxonomyVertex taxVertex = verifyNotNull(syn.getTaxVertex());
-                assert taxVertex != null;
+                TaxonomyVertex taxVertex = syn.getTaxVertex();
+                // classifyFirst() makes sure SYN is classified, unless it is in a cycle of told
+                // subsumers being classified
+                if (taxVertex == null) {
+                    return false;
+                }
                 if (tBox.isBlockingDet(curI)) {
                     // deterministic merge => curI = syn
                     pTax.addCurrentToSynonym(taxVertex);
@@ -482,6 +487,19 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
             }
         }
         return false;
+    }
+
+    @Override
+    @Original
+    @Nullable
+    protected ClassifiableEntry classifyFirst(ClassifiableEntry cur) {
+        // the individual CUR was merged into in the ABox model, which classifySynonym() needs:
+        // TBox.classifyEntry() classifies it first, but not when CUR is a told subsumer of
+        // another entry, e.g. for C SubClassOf {i}
+        if (cur instanceof Individual && tBox.isBlockedInd((Concept) cur)) {
+            return tBox.getBlockingInd((Concept) cur);
+        }
+        return null;
     }
 
     /**
