@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Realising individuals (their types) took time quadratic in their number: 40,000 individuals that only have types took 4 minutes, now 9 seconds. `getTypes` classified the query `{i}` for every individual, with a satisfiability test over the completion graph, although realisation had already put the individual into the taxonomy; it now reads the types from there. Every query also rebuilt the DAG's set of concepts and searched the DAG linearly, the search for an individual's subsumees went through every individual realised before, and after every test the blocking status of every node of the completion graph was checked again.
+- With individuals linked by properties and nominals in the TBox, every test started from the model of the individuals without its choices and made them all again, e.g. a disjunction at every pizza from the pizza ontology's `RealItalianPizza`: 800 pizzas took 10 seconds, now 2; 20,000 did not finish in 30 minutes, now 51 seconds. Tests now keep the choices; a test whose clash depends on one of them is repeated, and all later tests run, as before. Of the options of a disjunction, the ones that hold without adding anything are tried first, so the model commits to less.
+- Queries about an individual or property that the ontology doesn't mention crashed (`individual not initialized`, `IndexOutOfBoundsException`, `Unable to register ... as a role`) or gave wrong answers: `getTypes` gave `owl:Nothing`, `{u}` was unsatisfiable, `getObjectPropertyValues` gave another individual's values. They are now declared before the query. With `FreshEntityPolicy.DISALLOW`, they are rejected with a `FreshEntitiesException`.
+- Merging a node into its neighbour could throw a `ConcurrentModificationException` (applying universal restrictions to the loop that the merge creates); 6 of 380 random test ontologies with individuals failed this way.
+
 ## [5.0.4-eccenca.4] 2026-10-20
 
 ### Fixed
