@@ -9,12 +9,14 @@ import static uk.ac.manchester.cs.jfact.helpers.Helper.INITBRANCHINGLEVELVALUE;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.chainsaw.FastSet;
 import uk.ac.manchester.cs.chainsaw.FastSetFactory;
@@ -40,6 +42,9 @@ public class DlCompletionGraph implements Serializable {
     /** heap itself */
     @PortedFrom(file = "dlCompletionGraph.h", name = "NodeBase")
     private final List<DlCompletionTree> nodeBase;
+    /** the ids of the nodes that have a blocker: only they can be d-blocked */
+    @Original
+    private final BitSet withBlocker = new BitSet();
     /** nodes, saved on current branching level */
     @PortedFrom(file = "dlCompletionGraph.h", name = "SavedNodes")
     private final List<DlCompletionTree> savedNodes = new ArrayList<>();
@@ -113,7 +118,7 @@ public class DlCompletionGraph implements Serializable {
         irLevel = INIT_IR_LEVEL;
         nodeBase = new ArrayList<>(initSize);
         for (int i = 0; i < initSize; i++) {
-            nodeBase.add(new DlCompletionTree(nodeId++, pReasoner.getOptions()));
+            nodeBase.add(new DlCompletionTree(nodeId++, pReasoner.getOptions(), withBlocker));
         }
         clearStatistics();
         initRoot();
@@ -124,7 +129,7 @@ public class DlCompletionGraph implements Serializable {
     private void grow() {
         int size = nodeBase.size();
         for (int i = 0; i < size; i++) {
-            nodeBase.add(new DlCompletionTree(nodeId++, pReasoner.getOptions()));
+            nodeBase.add(new DlCompletionTree(nodeId++, pReasoner.getOptions(), withBlocker));
         }
     }
 
@@ -372,14 +377,50 @@ public class DlCompletionGraph implements Serializable {
     /** retest every d-blocked node in the CG. Use it after the CG was build */
     @PortedFrom(file = "dlCompletionGraph.h", name = "retestCGBlockedStatus")
     public void retestCGBlockedStatus() {
+        // Only a node with a blocker can be d-blocked. This runs after every test; going through
+        // all nodes made each test take time proportional to the size of the graph, which with a
+        // nominal cloud has a node per individual. The nodes are visited in the order of their
+        // ids, as before, so a node that becomes blocked meanwhile is visited if it comes later.
         do {
-            nodeBase.stream().limit(endUsed).filter(DlCompletionTree::isDBlocked)
-                .forEach(this::updateDBlockedStatus);
+            for (int i = nextWithBlocker(0); i >= 0; i = nextWithBlocker(i + 1)) {
+                DlCompletionTree node = nodeBase.get(i);
+                if (node.isDBlocked()) {
+                    updateDBlockedStatus(node);
+                }
+            }
             /**
              * we need to repeat the thing if something became unblocked and then blocked again, in
              * case one of the blockers became blocked itself; see tModal3 for such an example
              */
-        } while (nodeBase.stream().limit(endUsed).anyMatch(DlCompletionTree::isIllegallyDBlocked));
+        } while (anyIllegallyDBlocked());
+    }
+
+    /**
+     * @param from first id to consider
+     * @return the id of the next used node from FROM on that has a blocker, or -1; forgets the
+     *         nodes that no longer have one (a node is added again when it gets one)
+     */
+    @Original
+    private int nextWithBlocker(int from) {
+        for (int i = withBlocker.nextSetBit(from); i >= 0 && i < endUsed; i =
+            withBlocker.nextSetBit(i + 1)) {
+            if (nodeBase.get(i).getBlocker() != null) {
+                return i;
+            }
+            withBlocker.clear(i);
+        }
+        return -1;
+    }
+
+    /** @return true if a used node is d-blocked by a blocked node */
+    @Original
+    private boolean anyIllegallyDBlocked() {
+        for (int i = nextWithBlocker(0); i >= 0; i = nextWithBlocker(i + 1)) {
+            if (nodeBase.get(i).isIllegallyDBlocked()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

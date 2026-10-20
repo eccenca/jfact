@@ -14,6 +14,7 @@ import static uk.ac.manchester.cs.jfact.kernel.DagTag.LE;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -137,6 +138,10 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
      * cache for a 'blocked' status
      */
     private boolean affected = true;
+    /** the ids of the nodes of the completion graph that have a blocker */
+    @Original
+    @Nullable
+    private final BitSet withBlocker;
     /** level of a nominal node; 0 means blockable one */
     private int nominalLevel;
     @Original
@@ -149,9 +154,21 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
      * @param c c
      */
     public DlCompletionTree(int newId, JFactReasonerConfiguration c) {
+        this(newId, c, null);
+    }
+
+    /**
+     * @param newId newId
+     * @param c c
+     * @param withBlocker the ids of the nodes that have a blocker, which the node keeps up to date
+     *        when it gets one
+     */
+    public DlCompletionTree(int newId, JFactReasonerConfiguration c,
+        @Nullable BitSet withBlocker) {
         id = newId;
         options = c;
         label = new CGLabel(c);
+        this.withBlocker = withBlocker;
     }
 
     /**
@@ -1162,5 +1179,8 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
      */
     public void setBlocker(@Nullable DlCompletionTree blocker) {
         this.blocker = blocker;
+        if (blocker != null && withBlocker != null) {
+            withBlocker.set(id);
+        }
     }
 }
