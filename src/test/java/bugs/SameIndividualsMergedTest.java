@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.io.StringDocumentSource;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -55,5 +56,25 @@ class SameIndividualsMergedTest {
             .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(Set.of("i6", "i7"), same);
         assertTrue(r.isEntailed(df.getOWLSameIndividualAxiom(i6, i7)));
+    }
+
+    @Test
+    void shouldNotTakeTheInstancesOfAnEnumerationForTheSame() throws OWLOntologyCreationException {
+        OWLDataFactory df = OWLManager.getOWLDataFactory();
+        OWLOntology o = OWLManager.createOWLOntologyManager().createOntology(IRI.create("urn:test"));
+        OWLClass color = df.getOWLClass(IRI.create("urn:test#Color"));
+        o.add(df.getOWLEquivalentClassesAxiom(color,
+            df.getOWLObjectOneOf(df.getOWLNamedIndividual(IRI.create("urn:test#red")),
+                df.getOWLNamedIndividual(IRI.create("urn:test#green")),
+                df.getOWLNamedIndividual(IRI.create("urn:test#blue")))));
+        for (int i = 0; i < 50; i++) {
+            o.add(df.getOWLClassAssertionAxiom(color,
+                df.getOWLNamedIndividual(IRI.create("urn:test#x" + i))));
+        }
+        OWLReasoner r = new JFactFactory().createReasoner(o);
+        r.precomputeInferences(InferenceType.CLASS_HIERARCHY, InferenceType.CLASS_ASSERTIONS);
+        o.individualsInSignature().forEach(i -> assertEquals(Set.of(i.getIRI().getShortForm()),
+            r.getSameIndividuals(i).entities().map(j -> j.getIRI().getShortForm())
+                .collect(Collectors.toSet())));
     }
 }

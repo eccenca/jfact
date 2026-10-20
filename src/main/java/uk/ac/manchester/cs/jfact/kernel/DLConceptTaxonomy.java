@@ -498,25 +498,43 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
                     }
                     // CURI may still be the same as another individual merged into the same
                     // node: the search never tests a singleton that isn't a nominal of the TBox
-                    // as a subsumer, so this is the only place to find it
-                    Set<TaxonomyVertex> tested = new HashSet<>();
-                    tested.add(taxVertex);
-                    for (Individual other : tBox.getBlockedInds(syn)) {
-                        TaxonomyVertex otherVertex = other.getTaxVertex();
-                        if (other == curI || otherVertex == null || !tested.add(otherVertex)) {
-                            continue;
-                        }
+                    // as a subsumer, so this is the only place to find it. Every test that fails
+                    // splits the individuals that may be the same by the nodes of its model, so
+                    // n instances of an enumeration such as {red, green, blue}, which the ABox
+                    // model merges into one node, take about n tests, not n^2
+                    tBox.splitPossiblySame(curI);
+                    Set<Individual> tested = new HashSet<>();
+                    tested.add(syn);
+                    for (Individual other = nextPossiblySame(curI, tested); other != null;
+                        other = nextPossiblySame(curI, tested)) {
                         tBox.getOptions().getLog().print("\nTAX: trying '", curI.getIRI(),
                             "' = '", other.getIRI(), "'... ");
                         if (testSubTBox(curI, other)) {
-                            pTax.addCurrentToSynonym(otherVertex);
+                            pTax.addCurrentToSynonym(verifyNotNull(other.getTaxVertex()));
                             return true;
                         }
+                        tBox.splitPossiblySame(curI);
                     }
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * @param curI individual being classified
+     * @param tested individuals tested already, to which the result is added
+     * @return a classified individual that CURI may be the same as and that wasn't tested yet
+     */
+    @Original
+    @Nullable
+    private Individual nextPossiblySame(Individual curI, Set<Individual> tested) {
+        for (Individual other : tBox.getPossiblySame(curI)) {
+            if (other != curI && other.getTaxVertex() != null && tested.add(other)) {
+                return other;
+            }
+        }
+        return null;
     }
 
     /**
