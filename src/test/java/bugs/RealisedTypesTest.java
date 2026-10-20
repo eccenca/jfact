@@ -89,6 +89,21 @@ class RealisedTypesTest {
     }
 
     @Test
+    void shouldGiveTheTypesOfIndividualsInferredToBeTheSameToEach() {
+        // a functional property makes m1 and m2 the same, without a SameIndividual axiom
+        OWLObjectProperty mother = df.getOWLObjectProperty(IRI.create(NS + "hasMother"));
+        m.addAxiom(o, df.getOWLFunctionalObjectPropertyAxiom(mother));
+        m.addAxiom(o, df.getOWLObjectPropertyAssertionAxiom(mother, i("x"), i("m1")));
+        m.addAxiom(o, df.getOWLObjectPropertyAssertionAxiom(mother, i("x"), i("m2")));
+        m.addAxiom(o, df.getOWLClassAssertionAxiom(c("A"), i("m1")));
+        m.addAxiom(o, df.getOWLClassAssertionAxiom(c("B"), i("m2")));
+        m.addAxiom(o, df.getOWLSubClassOfAxiom(df.getOWLObjectIntersectionOf(c("A"), c("B")), c("AB")));
+        OWLReasoner r = reasoner();
+        assertEquals(set("A", "AB", "B"), types(r, i("m1"), true));
+        assertEquals(set("A", "AB", "B"), types(r, i("m2"), true));
+    }
+
+    @Test
     void shouldGiveAClassEquivalentToTheIndividualsNominal() {
         m.addAxiom(o, df.getOWLEquivalentClassesAxiom(c("C"), df.getOWLObjectOneOf(i("c"))));
         m.addAxiom(o, df.getOWLSubClassOfAxiom(c("C"), c("B")));
