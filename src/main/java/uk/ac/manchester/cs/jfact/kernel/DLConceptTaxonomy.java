@@ -20,6 +20,7 @@ import javax.annotation.Nullable;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapitools.decomposition.Signature;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.jfact.helpers.Templates;
 import uk.ac.manchester.cs.jfact.kernel.Concept.CTTag;
@@ -200,6 +201,13 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
     @Override
     @PortedFrom(file = "DLConceptTaxonomy.h", name = "needBottomUp")
     protected boolean needBottomUp() {
+        // an individual that is not a nominal of the TBox has no subsumees: testSub() is false for
+        // every candidate with it on the right. The search would still go through the candidates,
+        // which include every individual realised so far under its parents, so realising n
+        // individuals took O(n^2).
+        if (isUselessOnRhs(curConcept())) {
+            return false;
+        }
         // we DON'T need bottom-up phase for primitive concepts during CD-like
         // reasoning
         // if no GCIs are in the TBox (C [= T, T [= X or Y, X [= D, Y [= D)
@@ -207,12 +215,22 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
         return flagNeedBottomUp || !useCompletelyDefined || !curConcept().isPrimitive();
     }
 
+    /**
+     * @param q concept
+     * @return true if q is a primitive singleton that is not a nominal: nothing else is subsumed by
+     *         it
+     */
+    @Original
+    private static boolean isUselessOnRhs(Concept q) {
+        return q.isSingleton() && q.isPrimitive() && !q.isNominal();
+    }
+
     @PortedFrom(file = "DLConceptTaxonomy.h", name = "testSub")
     @SuppressWarnings("incomplete-switch")
     private boolean testSub(Concept p, Concept q) {
         assert p != null;
         assert q != null;
-        if (q.isSingleton() && q.isPrimitive() && !q.isNominal()) {
+        if (isUselessOnRhs(q)) {
             // singleton on the RHS is useless iff it is primitive
             return false;
         }
