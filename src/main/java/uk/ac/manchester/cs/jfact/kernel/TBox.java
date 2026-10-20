@@ -42,6 +42,7 @@ import static uk.ac.manchester.cs.jfact.kernel.Token.SELF;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -227,6 +228,9 @@ public class TBox implements Serializable {
     /** map to show the possible equivalence between individuals */
     @PortedFrom(file = "dlTBox.h", name = "SameI")
     private final Map<Concept, Pair> sameIndividuals = new HashMap<>();
+    /** individuals p-blocked by each individual, i.e. merged into its node in the ABox model */
+    @Original
+    private final Map<Individual, List<Individual>> blockedIndividuals = new HashMap<>();
     /** all the synonyms in the told subsumers' cycle */
     @PortedFrom(file = "dlTBox.h", name = "ToldSynonyms")
     private final Set<Concept> toldSynonyms = new HashSet<>();
@@ -3367,6 +3371,16 @@ public class TBox implements Serializable {
      */
     public void addSameIndividuals(Individual p, Pair pair) {
         sameIndividuals.put(p, pair);
+        blockedIndividuals.computeIfAbsent(pair.first, k -> new ArrayList<>()).add(p);
+    }
+
+    /**
+     * @param blocker individual
+     * @return the individuals p-blocked by BLOCKER, i.e. merged into its node in the ABox model
+     */
+    @Original
+    public List<Individual> getBlockedInds(Individual blocker) {
+        return blockedIndividuals.getOrDefault(blocker, Collections.emptyList());
     }
 
     static class IterableElem<E> implements Serializable {
