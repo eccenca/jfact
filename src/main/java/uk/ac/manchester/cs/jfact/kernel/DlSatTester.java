@@ -2291,7 +2291,56 @@ public class DlSatTester implements Serializable {
                 orConceptsToTest.add(new ConceptWDep(-q));
             }
         }
+        preferVacuousOptions();
         return false;
+    }
+
+    /**
+     * Moves the options of a disjunction that hold without adding anything to the front: a
+     * universal restriction over a simple role of which the node has no edges. Any order gives the
+     * same result. With the vacuous option first, the model of the nominal cloud commits to less,
+     * so fewer tests clash with its choices: e.g. pizza's RealItalianPizza gives every pizza the
+     * choice "not from Italy, or a thin and crispy base"; taking the base first made every pizza a
+     * ThinAndCrispyPizza, and the test of that clashed with the choice.
+     */
+    @Original
+    private void preferVacuousOptions() {
+        if (orConceptsToTest.size() < 2) {
+            return;
+        }
+        List<ConceptWDep> vacuous = new ArrayList<>();
+        List<ConceptWDep> others = new ArrayList<>();
+        for (ConceptWDep c : orConceptsToTest) {
+            (isVacuousAll(c.getConcept()) ? vacuous : others).add(c);
+        }
+        if (vacuous.isEmpty() || others.isEmpty()) {
+            return;
+        }
+        orConceptsToTest.clear();
+        orConceptsToTest.addAll(vacuous);
+        orConceptsToTest.addAll(others);
+    }
+
+    /**
+     * @param c concept
+     * @return true if c is a universal restriction over a simple role of which the current node
+     *         has no edges
+     */
+    @Original
+    private boolean isVacuousAll(int c) {
+        if (c <= 0) {
+            return false;
+        }
+        DLVertex v = dlHeap.get(c);
+        if (v.getType() != FORALL) {
+            return false;
+        }
+        Role role = v.getRole();
+        if (role == null || role.isTop() || !role.isSimple()) {
+            return false;
+        }
+        RAStateTransitions rst = role.getAutomaton().get(0);
+        return curNode.getNeighbour().stream().noneMatch(p -> rst.recognise(p.getRole()));
     }
 
     @PortedFrom(file = "Reasoner.h", name = "processOrEntry")
