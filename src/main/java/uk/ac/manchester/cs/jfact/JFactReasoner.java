@@ -236,10 +236,13 @@ public class JFactReasoner
      * @return all axioms in the ontology and its import closure
      */
     public static List<OWLAxiom> importsIncluded(OWLOntology ont) {
-        // for each imported ontology,
-        // take all axioms in the sequence defined in types
+        // take all axioms in the sequence defined in types, and those of a type sorted: the order
+        // of OWLAPI's collections can differ between runs (with the blank node labels of a
+        // parse, for example), and absorption and the tableau depend on the order, so the time
+        // to classify could differ by orders of magnitude between runs of the same ontology
         List<OWLAxiom> list = new ArrayList<>();
-        ont.importsClosure().forEach(o -> types.forEach(t -> add(list, o.axioms(t))));
+        types.forEach(
+            t -> add(list, ont.importsClosure().flatMap(o -> o.axioms(t)).distinct().sorted()));
         return list;
     }
 
