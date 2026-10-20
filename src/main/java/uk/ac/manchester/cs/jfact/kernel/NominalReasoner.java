@@ -9,7 +9,9 @@ import static uk.ac.manchester.cs.jfact.kernel.ClassifiableEntry.resolveSynonym;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.jfact.dep.DepSet;
 import uk.ac.manchester.cs.jfact.helpers.Helper;
@@ -24,6 +26,9 @@ public class NominalReasoner extends DlSatTester {
     /** all nominals defined in TBox */
     @PortedFrom(file = "ReasonerNom.h", name = "Nominals")
     protected final List<Individual> nominals = new ArrayList<>();
+    /** the level that a test restores: the barrier above the nominal cloud */
+    @Original
+    private int barrierLevel = 1;
 
     /**
      * @param tbox tbox
@@ -91,7 +96,7 @@ public class NominalReasoner extends DlSatTester {
     @PortedFrom(file = "ReasonerNom.h", name = "prepareReasoner")
     protected void prepareReasoner() {
         options.getLog().print("\nInitNominalReasoner:");
-        restore(1);
+        restore(barrierLevel);
         // check whether branching op is not a barrier...
         if (!(bContext instanceof BCBarrier)) {
             // replace it with a barrier
@@ -131,6 +136,8 @@ public class NominalReasoner extends DlSatTester {
             // the barrier doesn't introduce branching itself
             nonDetShift = 1;
             options.getLog().print("]");
+        } else if (result && canKeepCloudChoices()) {
+            keepCloudChoices();
         }
         options.getLog().printTemplate(Templates.CONSISTENT_NOMINAL,
             result ? "consistent" : "INCONSISTENT");
@@ -177,6 +184,59 @@ public class NominalReasoner extends DlSatTester {
         return setupEdge(pA, dep, 0);
     }
 
+    /**
+     * Tests start from the model of the nominal cloud, behind a barrier. If the cloud made choices
+     * (e.g. for a disjunction at every individual), a test used to start from the cloud without
+     * them and make them again, for every individual: with n individuals, realisation took n
+     * tests of O(n) each. A test now keeps the choices. If it finds a model, that's a model of
+     * the KB with the test concept. If a clash depends on one of the cloud's choices, the
+     * barrier would prevent backtracking to it, so the test is repeated, and all later tests
+     * run, as before: from the cloud's state before its first choice.
+     * Needs backjumping, which tells the levels a clash depends on, and nodes saved at the current
+     * level, so that restoring the barrier undoes the test.
+     * 
+     * @return true if the cloud's choices can be kept
+     */
+    @Original
+    private boolean canKeepCloudChoices() {
+        return options.getuseBackjumping() && !options.isImproveSaveRestoreDepset();
+    }
+
+    /** put a barrier above the choices of the nominal cloud, and make tests start from it */
+    @Original
+    private void keepCloudChoices() {
+        options.getLog().print("InitNominalReasoner[");
+        curNode = null;
+        int level = getBranchingLevel();
+        createBCBarrier();
+        save();
+        barrierLevel = level;
+        // the levels up to the barrier are the cloud's
+        nonDetShift = level;
+        cloudChoiceLevel = level;
+        options.getLog().print("]");
+    }
+
+    @Override
+    @Original
+    protected boolean retryOnCloudConflict(BooleanSupplier test) {
+        cloudConflict = false;
+        boolean unsat = test.getAsBoolean();
+        if (!cloudConflict) {
+            return unsat;
+        }
+        // The clash depends on a choice of the nominal cloud. From now on, tests start from the
+        // cloud's state before its first choice, as without this cache; tests above the barrier
+        // left that state unchanged. Building the cloud again would not give the same state: it
+        // would use the caches made since, and the time a test takes can depend a lot on the
+        // order in which the cloud was built.
+        cloudConflict = false;
+        barrierLevel = 1;
+        nonDetShift = 0;
+        cloudChoiceLevel = 0;
+        return test.getAsBoolean();
+    }
+
     /** create BC for the barrier */
     @PortedFrom(file = "Reasoner.h", name = "createBCBarrier")
     private void createBCBarrier() {
@@ -186,11 +246,18 @@ public class NominalReasoner extends DlSatTester {
     /** @return true if unsatisfiable */
     @PortedFrom(file = "ConjunctiveQueryFolding.cpp", name = "checkExtraCond")
     public boolean checkExtraCond() {
+        return retryOnCloudConflict(this::checkExtraCondOnce);
+    }
+
+    @Original
+    private boolean checkExtraCondOnce() {
         prepareReasoner();
         DepSet dummy = DepSet.create();
         for (int i = 0; i < tBox.getIV().size(); i++) {
             if (addToDoEntry(tBox.getIV().get(i).getNode(),
                 tBox.getConceptsForQueryAnswering().get(i), dummy, "QA")) {
+                // conservatively: the clash set isn't known here
+                cloudConflict |= cloudChoiceLevel > 0;
                 return true;
             }
         }

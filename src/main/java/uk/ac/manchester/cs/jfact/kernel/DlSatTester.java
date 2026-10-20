@@ -44,6 +44,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -479,6 +480,15 @@ public class DlSatTester implements Serializable {
     /** contains clash set if clash is encountered in a node label */
     @PortedFrom(file = "Reasoner.h", name = "clashSet")
     private DepSet clashSet = DepSet.create();
+    /**
+     * the level of the barrier above the choices of the nominal cloud, if tests keep these choices
+     * (see NominalReasoner); 0 if they don't
+     */
+    @Original
+    protected int cloudChoiceLevel = 0;
+    /** true if a clash of the current test depends on a choice of the nominal cloud */
+    @Original
+    protected boolean cloudConflict = false;
     @Original
     protected final JFactReasonerConfiguration options;
     // session status flags:
@@ -1241,11 +1251,17 @@ public class DlSatTester implements Serializable {
      */
     @PortedFrom(file = "Reasoner.h", name = "runSat")
     public boolean runSat(int p, int q) {
+        return !retryOnCloudConflict(() -> !runSatOnce(p, q));
+    }
+
+    @Original
+    private boolean runSatOnce(int p, int q) {
         prepareReasoner();
         // use general method to init node with P and add Q then
         if (initNewNode(cGraph.getRoot(), DepSet.create(), p)
             || addToDoEntry(cGraph.getRoot(), q, DepSet.create(), null)) {
             // concept[s] unsatisfiable
+            noteCloudConflict();
             return false;
         }
         // check satisfiability explicitly
@@ -1263,11 +1279,16 @@ public class DlSatTester implements Serializable {
      */
     @PortedFrom(file = "Reasoner.h", name = "checkDisjointRoles")
     public boolean checkDisjointRoles(Role r, Role s) {
+        return retryOnCloudConflict(() -> checkDisjointRolesOnce(r, s));
+    }
+
+    @Original
+    private boolean checkDisjointRolesOnce(Role r, Role s) {
         prepareReasoner();
         // use general method to init node...
         DepSet dummy = DepSet.create();
         if (initNewNode(cGraph.getRoot(), dummy, BP_TOP)) {
-            return true;
+            return noteCloudConflict();
         }
         // ... add edges with R and S...
         curNode = cGraph.getRoot();
@@ -1278,7 +1299,7 @@ public class DlSatTester implements Serializable {
         if (initNewNode(edgeR.getArcEnd(), dummy, BP_TOP)
             || initNewNode(edgeS.getArcEnd(), dummy, BP_TOP) || setupEdge(edgeR, dummy, 0)
             || setupEdge(edgeS, dummy, 0) || merge(edgeS.getArcEnd(), edgeR.getArcEnd(), dummy)) {
-            return true;
+            return noteCloudConflict();
         }
         // 2 roles are disjoint if current setting is unsatisfiable
         curNode = null;
@@ -1291,11 +1312,16 @@ public class DlSatTester implements Serializable {
      */
     @PortedFrom(file = "Reasoner.h", name = "checkIrreflexivity")
     public boolean checkIrreflexivity(Role r) {
+        return retryOnCloudConflict(() -> checkIrreflexivityOnce(r));
+    }
+
+    @Original
+    private boolean checkIrreflexivityOnce(Role r) {
         prepareReasoner();
         // use general method to init node...
         DepSet dummy = DepSet.create();
         if (initNewNode(cGraph.getRoot(), dummy, BP_TOP)) {
-            return true;
+            return noteCloudConflict();
         }
         // ... add an R-loop
         curNode = cGraph.getRoot();
@@ -1304,11 +1330,49 @@ public class DlSatTester implements Serializable {
         // have been done yet.
         if (initNewNode(edgeR.getArcEnd(), dummy, BP_TOP) || setupEdge(edgeR, dummy, 0)
             || merge(edgeR.getArcEnd(), cGraph.getRoot(), dummy)) {
-            return true;
+            return noteCloudConflict();
         }
         // R is irreflexive if current setting is unsatisfiable
         curNode = null;
         return !this.runSat();
+    }
+
+    /**
+     * Runs a test; the nominal reasoner repeats it if its result depends on a choice of the
+     * nominal cloud.
+     * 
+     * @param test test, true if unsatisfiable
+     * @return true if unsatisfiable
+     */
+    @Original
+    protected boolean retryOnCloudConflict(BooleanSupplier test) {
+        return test.getAsBoolean();
+    }
+
+    /** @return true if the clash set contains a choice of the nominal cloud */
+    @Original
+    private boolean clashDependsOnCloudChoice() {
+        return cloudChoiceLevel > 0 && clashSet != null && !clashSet.isEmpty()
+            && clashSet.level() <= cloudChoiceLevel;
+    }
+
+    /**
+     * remember if the clash just found depends on a choice of the nominal cloud
+     * 
+     * @return true (unsatisfiable)
+     */
+    @Original
+    private boolean noteCloudConflict() {
+        // the clash set of a clash on initialisation may be from before; to be safe, the test is
+        // repeated without the cloud's choices
+        cloudConflict |= cloudChoiceLevel > 0;
+        return true;
+    }
+
+    /** @return current branching level */
+    @Original
+    protected int getBranchingLevel() {
+        return getCurLevel();
     }
 
     // restore implementation
@@ -1316,6 +1380,11 @@ public class DlSatTester implements Serializable {
     private boolean backJumpedRestore() {
         // if empty clash dep-set -- concept is unsatisfiable
         if (clashSet == null || clashSet.isEmpty()) {
+            return true;
+        }
+        if (clashDependsOnCloudChoice()) {
+            // backtracking to a choice of the nominal cloud would undo the test itself
+            cloudConflict = true;
             return true;
         }
         // some non-deterministic choices were done
@@ -1333,7 +1402,9 @@ public class DlSatTester implements Serializable {
     @PortedFrom(file = "Reasoner.h", name = "straightforwardRestore")
     private boolean straightforwardRestore() {
         if (noBranchingOps()) {
-            // ... the concept is unsatisfiable
+            // ... the concept is unsatisfiable, unless the clash depends on a choice of the
+            // nominal cloud
+            cloudConflict |= cloudChoiceLevel > 0;
             return true;
         } else {
             // restoring the state
