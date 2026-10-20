@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Loading failed with an `UnreachableSituationException` when a class is a subclass of a nominal and has another superclass expression, and an individual is an instance of it (e.g. `C9 SubClassOf {i15}`, `C9 SubClassOf (q some C1 or q some C11)`, `i21 : C9`).
 - Realisation gave an individual that the TBox uses as a nominal (e.g. in `ObjectHasValue(s i1)`) only its told types when it has no related individuals, so it missed types that follow through the nominal (e.g. `i1 : C0`).
 
 ## [5.0.4-eccenca.5] 2026-10-20
