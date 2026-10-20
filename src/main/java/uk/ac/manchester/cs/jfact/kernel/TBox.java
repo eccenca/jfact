@@ -1468,7 +1468,13 @@ public class TBox implements Serializable {
             n.incrementAndGet();
             switch (p.getClassTag()) {
                 case COMPLETELYDEFINED:
-                    arrayCD.add(p);
+                    // an individual that the TBox uses as a nominal can get types from anywhere
+                    // through it, not only from its told subsumers and related individuals
+                    if (p.isSingleton() && p.isNominal()) {
+                        arrayNoCD.add(p);
+                    } else {
+                        arrayCD.add(p);
+                    }
                     break;
                 case NONPRIMITIVE:
                 case HASNONPRIMITIVETS:
