@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The time to classify an ontology could differ by orders of magnitude between runs: wine took between 5 seconds and many minutes, food up to 95 seconds. The axioms were loaded in the order of OWLAPI's collections, which can differ between runs, and absorption and the tableau depend on that order. They are now loaded sorted, so the same ontology always takes the same time (no upstream issue yet).
+- For ontologies like wine (more than 100 individuals, more references to them than individuals), satisfiability tests tried the alternatives of a disjunction largest first, as FaCT++ chooses for them. Tuned for FaCT++'s fixed order of axioms, with others this made the consistency check of wine take many minutes. Smallest first, as for other ontologies, classifies wine and food in about 5 seconds (no upstream issue yet).
+
 ## [5.0.4-eccenca.3] 2026-10-14
 
 ### Fixed
