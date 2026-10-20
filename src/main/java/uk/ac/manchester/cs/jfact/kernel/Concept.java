@@ -134,9 +134,13 @@ public class Concept extends ClassifiableEntry {
      */
     @PortedFrom(file = "tConcept.h", name = "addToldSubsumer")
     private boolean addToldSubsumer(Concept concept) {
-        if (concept != this) {
-            addParentIfNew(concept);
-            if (concept.isSingleton() || concept.isHasSP()) {
+        // a synonym stands for the concept it resolves to, which can be this one: after
+        // C SubClassOf {i} and j : C, C is a synonym of i, and i's description contains C. Its
+        // singleton parent made i have one, without a told subsumer that leads to it.
+        Concept resolved = resolveSynonym(concept);
+        if (resolved != this) {
+            addParentIfNew(resolved);
+            if (resolved.isSingleton() || resolved.isHasSP()) {
                 setHasSP(true);
                 // this has singleton parent
             }
