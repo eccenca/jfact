@@ -15,9 +15,9 @@ import static uk.ac.manchester.cs.jfact.helpers.Helper.resize;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.annotation.Nullable;
@@ -45,7 +45,15 @@ public class DLDag implements Serializable {
     /** body of DAG */
     @PortedFrom(file = "dlDag.h", name = "Heap")
     private final List<DLVertex> heap = new ArrayList<>();
-    private Set<NamedEntry> cache = new HashSet<>();
+    /**
+     * index of the first vertex of every concept in the heap; rebuilt from the heap when invalid.
+     * Without it, every query (getTypes etc.) scanned the whole heap, which has a vertex per
+     * individual, so asking for all individuals' types was quadratic.
+     */
+    @Original
+    private final Map<NamedEntry, Integer> conceptIndex = new HashMap<>();
+    @Original
+    private boolean conceptIndexValid = true;
     /** all the AND nodes (needs to recompute) */
     @PortedFrom(file = "dlDag.h", name = "listAnds")
     private final FastSet listAnds = FastSetFactory.create();
@@ -109,7 +117,7 @@ public class DLDag implements Serializable {
     public void replaceVertex(int i, DLVertex v, NamedEntry c) {
         heap.set(i > 0 ? i : -i, v);
         v.setConcept(c);
-        cache.clear();
+        conceptIndexValid = false;
     }
 
     /**
@@ -118,13 +126,24 @@ public class DLDag implements Serializable {
      */
     @PortedFrom(file = "dlDag.h", name = "index")
     public int index(NamedEntry c) {
-        for (int i = 0; i < heap.size(); i++) {
-            DLVertex v = heap.get(i);
-            if (v.hasConcept() && v.getConcept().equals(c)) {
-                return i;
+        Integer i = conceptIndex().get(c);
+        return i == null ? BP_INVALID : i.intValue();
+    }
+
+    /** @return index of the first vertex of every concept in the heap */
+    @Original
+    private Map<NamedEntry, Integer> conceptIndex() {
+        if (!conceptIndexValid) {
+            conceptIndex.clear();
+            for (int i = 0; i < heap.size(); i++) {
+                DLVertex v = heap.get(i);
+                if (v.hasConcept()) {
+                    conceptIndex.putIfAbsent(v.getConcept(), Integer.valueOf(i));
+                }
             }
+            conceptIndexValid = true;
         }
-        return BP_INVALID;
+        return conceptIndex;
     }
 
     /**
@@ -189,28 +208,11 @@ public class DLDag implements Serializable {
      */
     @PortedFrom(file = "dlDag.h", name = "directAdd")
     public int directAdd(DLVertex v, boolean knownNew) {
-        if (knownNew) {
-            heap.add(v);
-            cache.add(v.getConcept());
-            // return an index of just added entry
-            return heap.size() - 1;
-        }
-        if (cache.isEmpty()) {
-            for (DLVertex v1 : heap) {
-                if (v1.hasConcept()) {
-                    cache.add(v1.getConcept());
-                }
-            }
-        }
-        // looks like the cache used to contain null keys, dubious
         if (v.hasConcept()) {
-            if (cache.contains(v.getConcept())) {
-                int index = index(v.getConcept());
-                if (index != BP_INVALID) {
-                    return index;
-                }
+            Integer index = conceptIndex().putIfAbsent(v.getConcept(), Integer.valueOf(heap.size()));
+            if (index != null && !knownNew) {
+                return index.intValue();
             }
-            cache.add(v.getConcept());
         }
         heap.add(v);
         // return an index of just added entry
@@ -404,6 +406,9 @@ public class DLDag implements Serializable {
     public void removeQuery() {
         for (int i = size() - 1; i >= finalDagSize; --i) {
             DLVertex v = heap.get(i);
+            if (conceptIndexValid && v.hasConcept()) {
+                conceptIndex.remove(v.getConcept(), Integer.valueOf(i));
+            }
             switch (v.getType()) {
                 case DATATYPE:
                 case DATAEXPR:
@@ -421,7 +426,6 @@ public class DLDag implements Serializable {
             }
         }
         resize(heap, finalDagSize, null);
-        cache.clear();
     }
 
     /**
