@@ -58,6 +58,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -76,6 +77,7 @@ import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
+import org.semanticweb.owlapi.model.OWLObject;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -265,7 +267,7 @@ public class JFactReasoner
         if (isFreshName(ce)) {
             return tr.getClassExpressionTranslator().node(Stream.empty());
         }
-        checkConsistency();
+        checkConsistency(ce);
         Stream<ConceptExpression> stream =
             kernel.getEquivalentConcepts(tr.pointer(ce), classActor()).getSynonyms().stream();
         return tr.getClassExpressionTranslator().node(stream);
@@ -435,6 +437,45 @@ public class JFactReasoner
         return consistencyVerified.booleanValue();
     }
 
+    /**
+     * @param queried the arguments of a query, whose unknown individuals and properties are
+     *        declared first
+     */
+    private void checkConsistency(OWLObject... queried) {
+        declareFresh(queried);
+        checkConsistency();
+    }
+
+    /**
+     * Declares the individuals and properties of a query that the reasoner doesn't know. The
+     * kernel registers such a name on the fly, but an individual then has no node in the
+     * completion graph, which the tableau took for a clash ({u} was unsatisfiable, so getTypes
+     * gave owl:Nothing) or crashed on, and a property can't be registered at all. A declaration
+     * has no logical consequences. The kernel reloads the axioms with it, which takes time, but
+     * only for a query with an unknown individual or property. Unknown classes are fresh concepts
+     * of the kernel and need no declaration.
+     * 
+     * @param queried the arguments of a query
+     */
+    private void declareFresh(OWLObject... queried) {
+        List<OWLEntity> fresh = Stream.of(queried).flatMap(OWLObject::signature)
+            .filter(e -> e.isOWLNamedIndividual() || e.isOWLObjectProperty()
+                || e.isOWLDataProperty())
+            .filter(e -> !e.isBuiltIn() && !knownEntities.contains(e)).distinct()
+            .collect(Collectors.toList());
+        if (fresh.isEmpty()) {
+            return;
+        }
+        if (getFreshEntityPolicy() == FreshEntityPolicy.DISALLOW) {
+            throw new FreshEntitiesException(fresh);
+        }
+        List<OWLAxiom> declarations =
+            fresh.stream().map(df::getOWLDeclarationAxiom).collect(Collectors.toList());
+        knownEntities.addAll(fresh);
+        axioms.addAll(declarations);
+        tr.loadAxioms(declarations.stream());
+    }
+
     private void checkConsistency() {
         if (interrupted.get()) {
             throw new ReasonerInterruptedException();
@@ -446,7 +487,7 @@ public class JFactReasoner
 
     @Override
     public synchronized boolean isSatisfiable(OWLClassExpression classExpression) {
-        checkConsistency();
+        checkConsistency(classExpression);
         return kernel.isSatisfiable(tr.pointer(classExpression));
     }
 
@@ -458,7 +499,7 @@ public class JFactReasoner
     // entailments
     @Override
     public synchronized boolean isEntailed(OWLAxiom axiom) {
-        checkConsistency();
+        checkConsistency(axiom);
         if (root.containsAxiom(axiom, Imports.INCLUDED,
             AxiomAnnotations.IGNORE_AXIOM_ANNOTATIONS)) {
             return true;
@@ -525,7 +566,7 @@ public class JFactReasoner
             }
             return new OWLClassNodeSet(getBottomClassNode());
         }
-        checkConsistency();
+        checkConsistency(ce);
         List<Collection<ConceptExpression>> pointers =
             kernel.getConcepts(tr.pointer(ce), direct, classActor(), false).getElements();
         // XXX trick: empty sets imply the ony subclasses are the equivalent
@@ -553,7 +594,7 @@ public class JFactReasoner
         if (isFreshName(ce)) {
             return new OWLClassNodeSet(getTopClassNode());
         }
-        checkConsistency();
+        checkConsistency(ce);
         Stream<Collection<ConceptExpression>> stream =
             askSuperClasses(tr.pointer(ce), direct).stream();
         return tr.getClassExpressionTranslator().nodeSet(stream);
@@ -561,6 +602,7 @@ public class JFactReasoner
 
     @Override
     public synchronized NodeSet<OWLClass> getDisjointClasses(OWLClassExpression ce) {
+        declareFresh(ce);
         ConceptExpression p = tr.pointer(ce);
         Stream<Collection<ConceptExpression>> stream =
             kernel.getDisjointConcepts(p, classActor()).getElements().stream();
@@ -581,7 +623,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLObjectPropertyExpression> getSubObjectProperties(
         OWLObjectPropertyExpression pe, boolean direct) {
-        checkConsistency();
+        checkConsistency(pe);
         Stream<Collection<ObjectRoleExpression>> stream =
             kernel.getRoles(tr.pointer(pe), direct, objectActor(), false).getElements().stream();
         return tr.getObjectPropertyTranslator().nodeSet(stream);
@@ -590,7 +632,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLObjectPropertyExpression> getSuperObjectProperties(
         OWLObjectPropertyExpression pe, boolean direct) {
-        checkConsistency();
+        checkConsistency(pe);
         List<Collection<ObjectRoleExpression>> elements =
             kernel.getRoles(tr.pointer(pe), direct, objectActor(), true).getElements();
         // XXX trick
@@ -605,7 +647,7 @@ public class JFactReasoner
     @Override
     public synchronized Node<OWLObjectPropertyExpression> getEquivalentObjectProperties(
         OWLObjectPropertyExpression pe) {
-        checkConsistency();
+        checkConsistency(pe);
         Stream<ObjectRoleExpression> stream =
             kernel.getEquivalentRoles(tr.pointer(pe), objectActor()).getSynonyms().stream();
         return tr.getObjectPropertyTranslator().node(stream);
@@ -614,7 +656,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLObjectPropertyExpression> getDisjointObjectProperties(
         OWLObjectPropertyExpression pe) {
-        checkConsistency();
+        checkConsistency(pe);
         // TODO: incomplete
         return new OWLObjectPropertyNodeSet(getBottomObjectPropertyNode());
     }
@@ -628,7 +670,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLClass> getObjectPropertyDomains(OWLObjectPropertyExpression pe,
         boolean direct) {
-        checkConsistency();
+        checkConsistency(pe);
         Stream<Collection<ConceptExpression>> stream =
             kernel.getORoleDomain(tr.pointer(pe), direct, classActor()).getElements().stream();
         return tr.getClassExpressionTranslator().nodeSet(stream);
@@ -658,7 +700,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLDataProperty> getSubDataProperties(OWLDataProperty pe,
         boolean direct) {
-        checkConsistency();
+        checkConsistency(pe);
         Stream<Collection<DataRoleExpression>> stream =
             kernel.getRoles(tr.pointer(pe), direct, dataActor(), false).getElements().stream();
         return tr.getDataPropertyTranslator().nodeSet(stream);
@@ -667,7 +709,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLDataProperty> getSuperDataProperties(OWLDataProperty pe,
         boolean direct) {
-        checkConsistency();
+        checkConsistency(pe);
         List<Collection<DataRoleExpression>> elements =
             kernel.getRoles(tr.pointer(pe), direct, dataActor(), true).getElements();
         // XXX trick
@@ -681,7 +723,7 @@ public class JFactReasoner
 
     @Override
     public synchronized Node<OWLDataProperty> getEquivalentDataProperties(OWLDataProperty pe) {
-        checkConsistency();
+        checkConsistency(pe);
         DataRoleExpression p = tr.pointer(pe);
         Stream<DataRoleExpression> dataPropertySynonyms =
             kernel.getEquivalentRoles(p, dataActor()).getSynonyms().stream();
@@ -691,13 +733,14 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLDataProperty> getDisjointDataProperties(
         OWLDataPropertyExpression pe) {
-        checkConsistency();
+        checkConsistency(pe);
         // TODO: incomplete
         return new OWLDataPropertyNodeSet(getBottomDataPropertyNode());
     }
 
     @Override
     public NodeSet<OWLClass> getDataPropertyDomains(OWLDataProperty pe, boolean direct) {
+        declareFresh(pe);
         Stream<Collection<ConceptExpression>> stream =
             kernel.getDRoleDomain(tr.pointer(pe), direct, classActor()).getElements().stream();
         return tr.getClassExpressionTranslator().nodeSet(stream);
@@ -706,7 +749,7 @@ public class JFactReasoner
     // individuals
     @Override
     public synchronized NodeSet<OWLClass> getTypes(OWLNamedIndividual ind, boolean direct) {
-        checkConsistency();
+        checkConsistency(ind);
         Stream<Collection<ConceptExpression>> classElements =
             kernel.getTypes(tr.pointer(ind), direct, classActor()).getElements().stream();
         return tr.getClassExpressionTranslator().nodeSet(classElements);
@@ -746,7 +789,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLNamedIndividual> getInstances(OWLClassExpression ce,
         boolean direct) {
-        checkConsistency();
+        checkConsistency(ce);
         TaxonomyActor<IndividualExpression> actor = kernel.getInstances(tr.pointer(ce),
             individualActor(IndividualExpression.class), direct);
         return tr.translateNodeSet(actor.getElements().iterator().next().stream());
@@ -755,7 +798,7 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLNamedIndividual> getObjectPropertyValues(OWLNamedIndividual ind,
         OWLObjectPropertyExpression pe) {
-        checkConsistency();
+        checkConsistency(ind, pe);
         List<Individual> fillers = kernel.getRoleFillers(tr.pointer(ind), tr.pointer(pe));
         return tr
             .translateNodeSet(fillers.stream().map(p -> em.individual(p.getEntity().getEntity())));
@@ -764,7 +807,7 @@ public class JFactReasoner
     @Override
     public synchronized Set<OWLLiteral> getDataPropertyValues(OWLNamedIndividual ind,
         OWLDataProperty pe) {
-        checkConsistency();
+        checkConsistency(ind, pe);
         // for(DataRoleExpression e:
         // askDataProperties(translationMachinery.toIndividualPointer(ind))) {
         //
@@ -780,7 +823,7 @@ public class JFactReasoner
 
     @Override
     public synchronized Node<OWLNamedIndividual> getSameIndividuals(OWLNamedIndividual ind) {
-        checkConsistency();
+        checkConsistency(ind);
         Stream<IndividualName> stream =
             kernel.getSameAs(tr.pointer(ind), individualActor(IndividualName.class)).getSynonyms()
                 .stream();
