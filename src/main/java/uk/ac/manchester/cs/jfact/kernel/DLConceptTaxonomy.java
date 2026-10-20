@@ -496,6 +496,23 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
                         pTax.addCurrentToSynonym(taxVertex);
                         return true;
                     }
+                    // CURI may still be the same as another individual merged into the same
+                    // node: the search never tests a singleton that isn't a nominal of the TBox
+                    // as a subsumer, so this is the only place to find it
+                    Set<TaxonomyVertex> tested = new HashSet<>();
+                    tested.add(taxVertex);
+                    for (Individual other : tBox.getBlockedInds(syn)) {
+                        TaxonomyVertex otherVertex = other.getTaxVertex();
+                        if (other == curI || otherVertex == null || !tested.add(otherVertex)) {
+                            continue;
+                        }
+                        tBox.getOptions().getLog().print("\nTAX: trying '", curI.getIRI(),
+                            "' = '", other.getIRI(), "'... ");
+                        if (testSubTBox(curI, other)) {
+                            pTax.addCurrentToSynonym(otherVertex);
+                            return true;
+                        }
+                    }
                 }
             }
         }
