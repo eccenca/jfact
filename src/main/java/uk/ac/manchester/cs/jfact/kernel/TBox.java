@@ -46,6 +46,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -231,6 +232,10 @@ public class TBox implements Serializable {
     /** individuals p-blocked by each individual, i.e. merged into its node in the ABox model */
     @Original
     private final Map<Individual, List<Individual>> blockedIndividuals = new HashMap<>();
+    /** see getPossiblySame() */
+    @Original
+    @Nullable
+    private Map<Individual, Set<Individual>> possiblySame;
     /** all the synonyms in the told subsumers' cycle */
     @PortedFrom(file = "dlTBox.h", name = "ToldSynonyms")
     private final Set<Concept> toldSynonyms = new HashSet<>();
@@ -3375,12 +3380,41 @@ public class TBox implements Serializable {
     }
 
     /**
-     * @param blocker individual
-     * @return the individuals p-blocked by BLOCKER, i.e. merged into its node in the ABox model
+     * @param ind individual
+     * @return the individuals IND may be the same as, including itself: those in the same node in
+     *         the ABox model and in the models of the tests since
      */
     @Original
-    public List<Individual> getBlockedInds(Individual blocker) {
-        return blockedIndividuals.getOrDefault(blocker, Collections.emptyList());
+    public Set<Individual> getPossiblySame(Individual ind) {
+        if (possiblySame == null) {
+            possiblySame = new HashMap<>();
+            blockedIndividuals.forEach((blocker, blocked) -> {
+                Set<Individual> individuals = new LinkedHashSet<>();
+                individuals.add(blocker);
+                individuals.addAll(blocked);
+                individuals.forEach(i -> possiblySame.put(i, individuals));
+            });
+        }
+        return possiblySame.getOrDefault(ind, Collections.emptySet());
+    }
+
+    /**
+     * split the individuals IND may be the same as by the nodes they are in in the current
+     * completion graph of the nominal reasoner, which must be a model: right after a satisfiable
+     * test with nominals
+     * 
+     * @param ind individual
+     */
+    @Original
+    public void splitPossiblySame(Individual ind) {
+        Set<Individual> individuals = getPossiblySame(ind);
+        if (individuals.size() < 2 || individuals.stream().anyMatch(i -> i.getNode() == null)) {
+            return;
+        }
+        Map<DlCompletionTree, Set<Individual>> byNode = new HashMap<>();
+        individuals.forEach(i -> byNode
+            .computeIfAbsent(i.getNode().resolvePBlocker(), n -> new LinkedHashSet<>()).add(i));
+        byNode.values().forEach(part -> part.forEach(i -> possiblySame.put(i, part)));
     }
 
     static class IterableElem<E> implements Serializable {
