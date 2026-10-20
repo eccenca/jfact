@@ -2603,7 +2603,10 @@ public class TBox implements Serializable {
         if (isLikeGALEN) {
             return "Fdn";
         }
-        return isLikeWINE ? "Sdp" : "Sap";
+        // Not "Sdp" for ontologies like wine, as FaCT++ chooses: tuned for its fixed order of
+        // axioms, with others it made the consistency check of wine take between 5 seconds and
+        // many minutes. With "Sap", it takes 5 seconds in any order.
+        return "Sap";
     }
 
     /**
