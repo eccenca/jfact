@@ -2348,9 +2348,18 @@ public class DlSatTester implements Serializable {
             return false;
         }
         DepSet dep = DepSet.plus(depIn, arcSample.getDep());
-        // need only AR.C concepts where ARC is labelled with R
-        return node.complexConcepts().stream()
-            .anyMatch(p -> p.getConcept() > 0 && universalNR(node, p, arcSample, dep, flags));
+        // need only AR.C concepts where ARC is labelled with R. If the arc is a loop, this adds
+        // concepts to the label being gone through, so only the concepts it had at the start are
+        // considered, as in FaCT++ (a stream over it threw a ConcurrentModificationException)
+        List<ConceptWDep> concepts = node.complexConcepts();
+        int size = concepts.size();
+        for (int i = 0; i < size; i++) {
+            ConceptWDep p = concepts.get(i);
+            if (p.getConcept() > 0 && universalNR(node, p, arcSample, dep, flags)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean universalNR(DlCompletionTree node, ConceptWDep p, DlCompletionTreeArc arcSample,
