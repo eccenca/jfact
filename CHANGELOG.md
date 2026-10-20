@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Realisation gave an individual that the TBox uses as a nominal (e.g. in `ObjectHasValue(s i1)`) only its told types when it has no related individuals, so it missed types that follow through the nominal (e.g. `i1 : C0`).
+
 ## [5.0.4-eccenca.5] 2026-10-20
 
 ### Fixed
