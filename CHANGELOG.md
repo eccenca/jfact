@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- The direct superclasses of `owl:Nothing` (and of unsatisfiable classes) could include a class that has subclasses, e.g. `C4` with `C4 = C8`, `C0 SubClassOf C4` and individuals of both, and an empty node.
 - Loading failed with an `UnreachableSituationException` when a class is a subclass of a nominal and has another superclass expression, and an individual is an instance of it (e.g. `C9 SubClassOf {i15}`, `C9 SubClassOf (q some C1 or q some C11)`, `i21 : C9`).
 - Realisation gave an individual that the TBox uses as a nominal (e.g. in `ObjectHasValue(s i1)`) only its told types when it has no related individuals, so it missed types that follow through the nominal (e.g. `i1 : C0`).
 - `getSameIndividuals` and the entailment of `SameIndividual` missed individuals that are the same when the model of the ABox had merged them, together with others they aren't the same as, into a third individual (e.g. `i6` and `i7` merged into `i1` because of a choice, with `i6 = i7` entailed but not `i6 = i1`): an individual was only tested against the one it was merged into. All individuals in the same node are now candidates; each test either finds two of them the same or separates them by the nodes of its model, so that `n` instances of an enumeration such as `{red, green, blue}` still take about `n` tests.
