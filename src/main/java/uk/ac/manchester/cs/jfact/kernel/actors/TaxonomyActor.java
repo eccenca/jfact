@@ -130,14 +130,22 @@ public class TaxonomyActor<T extends Expression> extends TaxGatheringWalker {
         pastBoundary.forEach(t -> removePastBoundaries(entries, t));
         plain.removeAll(entries);
         acc.forEach(l -> l.removeAll(entries));
+        // a node all of whose entries are past the boundary is gone, not empty
+        acc.removeIf(List::isEmpty);
     }
 
     protected void removePastBoundaries(List<T> entries, TaxonomyVertex t) {
-        entries.add(asT(t.getPrimer()));
-        TaxonomyVertex t1 = t.getSynonymNode();
-        while (t1 != null) {
-            entries.add(asT(t1.getPrimer()));
-            t1 = t1.getSynonymNode();
+        // the vertex's synonyms (equivalent entries) too: removing only its primer left them as a
+        // node of their own, e.g. a direct superclass of owl:Nothing that has subclasses
+        for (TaxonomyVertex t1 = t; t1 != null; t1 = t1.getSynonymNode()) {
+            addEntry(entries, t1.getPrimer());
+            t1.synonyms().forEach(p -> addEntry(entries, p));
+        }
+    }
+
+    private void addEntry(List<T> entries, ClassifiableEntry p) {
+        if (!p.isSystem() && applicable(p)) {
+            entries.add(asT(p));
         }
     }
 }
