@@ -23,6 +23,17 @@ mvn package
 
 The test suite has 317 known errors, all in the conformance tests: they serialize the reasoner and read it back, which fails. The checks before the serialization pass. To build without running the tests, use `mvn package -DskipTests`.
 
+## Known issues
+
+- The search can take very long on some ontologies with nominals and general concept inclusions
+  that can't be absorbed (e.g. a class defined both as `p some C` and as `p only D`): with 11
+  axioms from a random test ontology, one satisfiability test backtracks about 229,000 times on a
+  completion graph of 37 nodes and takes 12 seconds, where HermiT needs milliseconds. The
+  dependency sets of the clashes contain up to 25 branching points, so backjumping hardly helps;
+  this probably comes from the dependencies of merges of nominal nodes. JFact 5.0.3 has the same
+  problem. The options `useDynamicBackjumping` and `improveSaveRestoreDepset` make it fast, but
+  give wrong results on most random test ontologies, so they are off.
+
 ## License
 
 JFact is licensed under the [GNU Lesser General Public License 2.1](http://www.gnu.org/licenses/lgpl-2.1.html), and so are the changes in this fork.
