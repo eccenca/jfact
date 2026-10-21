@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
-- The dependencies are updated within their major versions: OWLAPI 5.1.13 → 5.5.1, joda-time 2.9.7 → 2.15.0, RoaringBitmap 0.6.32 → 0.9.49, and for the tests JUnit Jupiter 5.7.1 → 5.14.4.
+- The dependencies are updated: OWLAPI 5.1.13 → 5.5.1, joda-time 2.9.7 → 2.15.0, RoaringBitmap 0.6.32 → 1.6.25 (which no longer needs its `shims` module), and for the tests JUnit Jupiter 5.7.1 → 6.1.3. The unused test dependency on Mockito (`mockito-all` 2.0.2-beta) is removed.
 
 ## [5.0.4-eccenca.6] 2026-10-21
 
