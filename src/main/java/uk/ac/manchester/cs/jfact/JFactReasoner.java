@@ -574,6 +574,11 @@ public class JFactReasoner
         // should happen in the reasoner proper, but something stops that
         Optional<Collection<ConceptExpression>> empty =
             pointers.stream().filter(Collection::isEmpty).findAny();
+        // a class expression equivalent to owl:Nothing has no subclasses (OWLReasoner says so):
+        // the bottom node added below would be the class itself
+        if ((empty.isPresent() || pointers.isEmpty()) && !isSatisfiable(ce)) {
+            return new OWLClassNodeSet();
+        }
         if (empty.isPresent()) {
             empty.get().addAll(bottomNode());
         } else {
