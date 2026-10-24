@@ -630,6 +630,15 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
      */
     @Nullable
     public DlCompletionTreeArc getEdgeLabelled(Role r, DlCompletionTree node) {
+        // Every arc is created together with its reverse arc, which is in the list of the node it
+        // ends at, and both are removed and invalidated together, so the arcs between the two
+        // nodes are in the same order in both lists. So the shorter list is searched: an
+        // individual related to n others took O(n) for each edge added to it, O(n^2) in all.
+        if (node.neighbour.size() < neighbour.size()) {
+            return node.neighbour.stream()
+                .filter(q -> q.getArcEnd().equals(this) && q.getReverse().isNeighbour(r))
+                .map(DlCompletionTreeArc::getReverse).findFirst().orElse(null);
+        }
         return neighbour.stream().filter(p -> p.getArcEnd().equals(node) && p.isNeighbour(r))
             .findAny().orElse(null);
     }
