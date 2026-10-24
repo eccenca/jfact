@@ -35,6 +35,8 @@ public class TaxonomyVertex implements Serializable {
     /** immediate parents and children */
     @PortedFrom(file = "taxVertex.h", name = "Links") private LinkedHashSet<TaxonomyVertex> linksParent = new LinkedHashSet<>();
     @PortedFrom(file = "taxVertex.h", name = "Links") private LinkedHashSet<TaxonomyVertex> linksChild = new LinkedHashSet<>();
+    /** the children that are not plain individuals (see {@link #isPlainIndividual()}) */
+    @Original private LinkedHashSet<TaxonomyVertex> linksChildNotPlain = new LinkedHashSet<>();
     /** entry corresponding to current tax vertex */
     @PortedFrom(file = "taxVertex.h", name = "sample") private ClassifiableEntry sample = null;
     /** synonyms of the sample entry */
@@ -125,6 +127,29 @@ public class TaxonomyVertex implements Serializable {
     @Original
     public boolean hasNeigh(boolean upDirection, TaxonomyVertex p) {
         return upDirection ? linksParent.contains(p) : linksChild.contains(p);
+    }
+
+    /**
+     * @return the children that are not plain individuals: the only ones that can subsume another
+     *         entry
+     */
+    @Original
+    public Stream<TaxonomyVertex> childrenNotPlain() {
+        return linksChildNotPlain.stream();
+    }
+
+    /**
+     * @return true if the primer is a primitive individual that is not a nominal of the TBox: it
+     *         subsumes no other entry, which are all classified before it is linked into the
+     *         taxonomy, so this doesn't change while it is linked
+     */
+    @Original
+    public boolean isPlainIndividual() {
+        if (!(sample instanceof Concept)) {
+            return false;
+        }
+        Concept c = (Concept) sample;
+        return c.isSingleton() && c.isPrimitive() && !c.isNominal();
     }
 
     // checked part
@@ -245,6 +270,7 @@ public class TaxonomyVertex implements Serializable {
     public void clear() {
         linksParent.clear();
         linksChild.clear();
+        linksChildNotPlain.clear();
         sample = null;
         initFlags();
     }
@@ -280,6 +306,9 @@ public class TaxonomyVertex implements Serializable {
             linksParent.add(t);
         } else {
             linksChild.add(t);
+            if (!t.isPlainIndividual()) {
+                linksChildNotPlain.add(t);
+            }
         }
     }
 
@@ -319,6 +348,7 @@ public class TaxonomyVertex implements Serializable {
             linksParent.clear();
         } else {
             linksChild.clear();
+            linksChildNotPlain.clear();
         }
     }
 
@@ -334,6 +364,7 @@ public class TaxonomyVertex implements Serializable {
         if (upDirection) {
             return linksParent.remove(p);
         }
+        linksChildNotPlain.remove(p);
         return linksChild.remove(p);
     }
 
