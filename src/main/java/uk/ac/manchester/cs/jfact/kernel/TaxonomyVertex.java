@@ -105,6 +105,28 @@ public class TaxonomyVertex implements Serializable {
         return upDirection ? linksParent.stream() : linksChild.stream();
     }
 
+    /**
+     * @param upDirection
+     *        upDirection
+     * @return number of neighbours in given direction
+     */
+    @Original
+    public int neighCount(boolean upDirection) {
+        return upDirection ? linksParent.size() : linksChild.size();
+    }
+
+    /**
+     * @param upDirection
+     *        upDirection
+     * @param p
+     *        vertex
+     * @return true if P is a neighbour in given direction
+     */
+    @Original
+    public boolean hasNeigh(boolean upDirection, TaxonomyVertex p) {
+        return upDirection ? linksParent.contains(p) : linksChild.contains(p);
+    }
+
     // checked part
     /**
      * @param checkLab
