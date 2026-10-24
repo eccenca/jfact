@@ -14,6 +14,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -305,7 +306,12 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
         ++nSearchCalls;
         AtomicBoolean noPosSucc = new AtomicBoolean(true);
         // check if there are positive successors; use DFS on them.
-        cur.neigh(upDirection).filter(this::enhancedSubs).forEach(p -> {
+        // Top-down, a child that is a plain individual is never a subsumer (testSub() is false
+        // for it on the right), so only the others are searched: the children of a class include
+        // every individual realised so far under it, and going through them for every new entry
+        // made realising n individuals O(n^2).
+        Stream<TaxonomyVertex> successors = upDirection ? cur.neigh(true) : cur.childrenNotPlain();
+        successors.filter(this::enhancedSubs).forEach(p -> {
             if (!pTax.isVisited(p)) {
                 searchBaader(p);
             }
