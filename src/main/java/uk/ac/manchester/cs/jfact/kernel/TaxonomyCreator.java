@@ -33,6 +33,9 @@ public class TaxonomyCreator implements Serializable {
     /** labeller for marking nodes with a label wrt classification */
     @PortedFrom(file = "TaxonomyCreator.h", name = "valueLabel")
     protected long valueLabel = 1;
+    /** vertices set to true with the current label (some may have been set to false since) */
+    @Original
+    private final List<TaxonomyVertex> trueVertices = new ArrayList<>();
     /** pointer to currently classified entry */
     @PortedFrom(file = "TaxonomyCreator.h", name = "curEntry")
     protected ClassifiableEntry curEntry = null;
@@ -215,6 +218,13 @@ public class TaxonomyCreator implements Serializable {
      */
     @PortedFrom(file = "TaxonomyCreator.cpp", name = "isDirectParent")
     public boolean isDirectParent(TaxonomyVertex v) {
+        // The vertices set to true (the subsumers found so far and their ancestors) are usually
+        // far fewer than the children of V: realising n individuals of one class would go through
+        // up to n children for each of them. So look up the true ones among the children instead.
+        if (trueVertices.size() < v.neighCount(false)) {
+            return trueVertices.stream()
+                .noneMatch(q -> isValued(q) && getValue(q) && v.hasNeigh(false, q));
+        }
         return v.neigh(false).parallel().noneMatch(q -> isValued(q) && getValue(q));
     }
 
@@ -324,6 +334,7 @@ public class TaxonomyCreator implements Serializable {
     protected void clearLabels() {
         pTax.clearLabels();
         valueLabel++;
+        trueVertices.clear();
     }
 
     /**
@@ -470,6 +481,9 @@ public class TaxonomyCreator implements Serializable {
      */
     @PortedFrom(file = "TaxonomyCreator.h", name = "setValue")
     public boolean setValue(TaxonomyVertex node, boolean value) {
+        if (value) {
+            trueVertices.add(node);
+        }
         return node.setValued(value, valueLabel);
     }
 
