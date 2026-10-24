@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 - Classifying an ontology with many individuals of one class took time quadratic in their number: 200,000 individuals of one class took 6 minutes, now 0.4 seconds. Realisation puts every individual into the taxonomy as a child of its types, and the check whether a class is a direct parent of the individual being classified went through all of the class's children, i.e. all individuals realised before. The vertices known to be above the individual, which are usually few, are now looked up among the children instead (no upstream issue yet).
+- Realising individuals whose told types don't settle their place in the taxonomy (e.g. with data values, or links to other individuals and defined classes) took time quadratic in their number: 40,000 individuals with an age and a class defined by an age restriction took 65 seconds to classify, now 0.6; 20,000 pizzas linked to their toppings 41 seconds, now 8. The top-down search for the parents of each individual went through all children of every class it reached, including every individual realised so far, although an individual that is not a nominal of the TBox is never a parent of another entry. These children are now skipped (no upstream issue yet).
+- The consistency check of an individual related to many others took time quadratic in their number: 40,000 related individuals took 15 seconds, now 0.7. Adding a role to an edge searched all edges of the node for an existing edge to the other node; it now searches the edges of whichever of the two nodes has fewer, through the reverse edges (no upstream issue yet).
 
 ## [5.0.4-eccenca.7] 2026-10-21
 
