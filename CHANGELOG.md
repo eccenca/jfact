@@ -4,6 +4,12 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- Classifying an ontology with many individuals of one class took time quadratic in their number: 200,000 individuals of one class took 6 minutes, now 0.4 seconds. Realisation puts every individual into the taxonomy as a child of its types, and the check whether a class is a direct parent of the individual being classified went through all of the class's children, i.e. all individuals realised before. The vertices known to be above the individual, which are usually few, are now looked up among the children instead (no upstream issue yet).
+
 ## [5.0.4-eccenca.7] 2026-10-21
 
 ### Changed
