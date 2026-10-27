@@ -9,7 +9,7 @@ It is based on the `version5` branch of owlcs/jfact at a800202, which is JFact 5
 - `version5`: upstream, unchanged.
 - `run-junit5-tests`: `version5` with the test setup fixed, so that the tests run. The fix branches start from here.
 - `fix-*`: one branch per fix, with a single commit and a regression test, named after the upstream issue where there is one. These are the branches for pull requests, so they contain nothing specific to this fork.
-- `fixes`: `run-junit5-tests` with all fix branches merged, plus this README and the changelog. Releases of the fork are built from here.
+- `develop`: `run-junit5-tests` with all fix branches merged, plus this README and the changelog. Releases of the fork are built from here.
 
 ## Versions
 
