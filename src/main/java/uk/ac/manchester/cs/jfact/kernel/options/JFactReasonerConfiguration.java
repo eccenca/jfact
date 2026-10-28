@@ -93,10 +93,11 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
     /**
      * The seed of the order in which the axioms of a type are loaded, or null for their sorted
      * order. Absorption and the tableau depend on the order; another order is a way to test that
-     * the results don't.
+     * the results don't. The system property jfact.axiomOrderSeed sets it for every reasoner, to
+     * run a test suite in another order.
      */
     @Nullable
-    private Long axiomOrderSeed = null;
+    private Long axiomOrderSeed = Long.getLong("jfact.axiomOrderSeed");
     /**
      * Option 'useAnywhereBlocking' allow user to choose between Anywhere and Ancestor blocking.
      */
