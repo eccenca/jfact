@@ -4,6 +4,12 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+
+- After a test whose clash depended on a choice of the model of the individuals, every later test started from that model without its choices and made them all again, as without the change in 5.0.4-eccenca.5: classifying the wine ontology took 6.5 seconds, now 1.7. As in this fork of HermiT, only the next 1, 2, 4… tests (up to 1,024 after such clashes in a row) now start without the choices; then the choices are made again and kept for the tests after. The model's choices are no longer kept if they merge the node that tests put their concepts on into an individual, as the concepts of a test would then not depend on that merge.
+
 ## [5.0.4-eccenca.8] 2026-10-24
 
 ### Fixed

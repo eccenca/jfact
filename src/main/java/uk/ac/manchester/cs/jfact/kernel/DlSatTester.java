@@ -205,6 +205,18 @@ public class DlSatTester implements Serializable {
             push(bcBarrier);
             return bcBarrier;
         }
+
+        /**
+         * get a BC for a barrier of its own, which pushing another barrier doesn't change
+         * 
+         * @return barrier
+         */
+        @Original
+        protected BCBarrier pushOwnBarrier() {
+            BCBarrier b = new BCBarrier();
+            push(b);
+            return b;
+        }
     }
 
     class BCBarrier extends BranchingContext {
