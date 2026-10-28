@@ -558,6 +558,13 @@ public class TBox implements Serializable {
         return stdReasoner != null;
     }
 
+    /** @return the reasoner of the nominal cloud, or null if the KB has no individuals */
+    @Original
+    @Nullable
+    public NominalReasoner getNominalReasoner() {
+        return nomReasoner;
+    }
+
     /**
      * @return reasoner wrt nominal case
      */

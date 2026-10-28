@@ -9,6 +9,7 @@ import static uk.ac.manchester.cs.jfact.kernel.ClassifiableEntry.resolveSynonym;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.function.BooleanSupplier;
 
 import conformance.Original;
@@ -38,6 +39,12 @@ public class NominalReasoner extends DlSatTester {
     /** the number of tests from scratch after the next fallback */
     @Original
     private int nextTestsFromScratch = 1;
+    /** true if the nominal cloud was built without choices: the barrier is above a whole model */
+    @Original
+    private boolean cloudWithoutChoices;
+    /** counts the models of the cloud that tests start from; changes when its choices are made again */
+    @Original
+    private int cloudModelGeneration;
 
     /**
      * @param tbox tbox
@@ -153,6 +160,7 @@ public class NominalReasoner extends DlSatTester {
             save();
             // the barrier doesn't introduce branching itself
             nonDetShift = 1;
+            cloudWithoutChoices = true;
             options.getLog().print("]");
         } else if (result && canKeepCloudChoices() && !isRootMerged()) {
             keepCloudChoices();
@@ -234,6 +242,7 @@ public class NominalReasoner extends DlSatTester {
         save();
         barrierLevel = level;
         cloudChoicesMade = true;
+        cloudModelGeneration++;
         // the levels up to the barrier are the cloud's
         nonDetShift = level;
         cloudChoiceLevel = level;
@@ -287,6 +296,42 @@ public class NominalReasoner extends DlSatTester {
             // tests keep starting from before the choices, as without them
             cloudChoicesMade = false;
         }
+    }
+
+    /**
+     * Restores the completion graph to the model of the nominal cloud that tests start from, so
+     * that facts about the individuals can be read off it, e.g. the edges between their nodes. In a
+     * fallback, when tests start from the cloud before its choices, the choices are made again.
+     * Facts that depend on no choice hold in every model.
+     * 
+     * @return the generation of the model, which changes when the cloud's choices are made again;
+     *         -1 if the graph isn't a whole model of the cloud
+     */
+    @Original
+    public int restoreCloudModel() {
+        if (cloudWithoutChoices) {
+            prepareReasoner();
+            return cloudModelGeneration;
+        }
+        if (!cloudChoicesMade) {
+            return -1;
+        }
+        if (cloudChoiceLevel == 0) {
+            makeCloudChoicesAgain();
+            if (!cloudChoicesMade) {
+                return -1;
+            }
+            testsFromScratch = 0;
+        }
+        // as for a test: back to the barrier, which is saved again
+        prepareReasoner();
+        return cloudModelGeneration;
+    }
+
+    /** @return the nodes of the completion graph, after restoreCloudModel those of the model of the cloud */
+    @Original
+    public Stream<DlCompletionTree> cloudNodes() {
+        return cGraph.nodes();
     }
 
     /**
