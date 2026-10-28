@@ -77,12 +77,21 @@ public class NominalReasoner extends DlSatTester {
     protected void updateClassifiedSingleton(Individual p) {
         registerNominalCache(p);
         if (p.getNode().isPBlocked()) {
+            // the node P is merged to, at the end of a chain of merges: e.g. i8 merged into i7,
+            // which is merged into i2. With the direct blocker only, i8 counted as merged into
+            // i7, and was never tested for being the same as i2. The merge is deterministic only
+            // if every merge on the way is.
+            DlCompletionTree node = p.getNode();
+            boolean deterministic = true;
+            while (node.isPBlocked()) {
+                deterministic &= node.getPurgeDep().isEmpty();
+                node = node.getBlocker();
+            }
             // BP of the individual P is merged to
-            int bp =
-                p.getNode().getBlocker().label().getSimpleConcepts().iterator().next().getConcept();
+            int bp = node.label().getSimpleConcepts().iterator().next().getConcept();
             Individual blocker = (Individual) dlHeap.get(bp).getConcept();
-            assert blocker.getNode().equals(p.getNode().getBlocker());
-            tBox.addSameIndividuals(p, new Pair(blocker, p.getNode().getPurgeDep().isEmpty()));
+            assert blocker.getNode().equals(node);
+            tBox.addSameIndividuals(p, new Pair(blocker, deterministic));
         }
     }
 
