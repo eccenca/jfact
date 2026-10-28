@@ -94,6 +94,14 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
     @PortedFrom(file = "dlTBox.h", name = "useLazyBlocking")
     private boolean useLazyBlocking = true;
     /**
+     * The seed of the order in which the axioms of a type are loaded, or null for their sorted
+     * order. Absorption and the tableau depend on the order; another order is a way to test that
+     * the results don't. The system property jfact.axiomOrderSeed sets it for every reasoner, to
+     * run a test suite in another order.
+     */
+    @Nullable
+    private Long axiomOrderSeed = Long.getLong("jfact.axiomOrderSeed");
+    /**
      * Option 'useAnywhereBlocking' allow user to choose between Anywhere and Ancestor blocking.
      */
     @PortedFrom(file = "dlTBox.h", name = "useAnywhereBlocking")
@@ -241,6 +249,7 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
         useELReasoner = source.useELReasoner;
         useIncrementalReasoning = source.useIncrementalReasoning;
         useLazyBlocking = source.useLazyBlocking;
+        axiomOrderSeed = source.axiomOrderSeed;
         useSemanticBranching = source.useSemanticBranching;
         useSpecialDomains = source.useSpecialDomains;
         useUndefinedNames = source.useUndefinedNames;
@@ -336,6 +345,21 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
      */
     public JFactReasonerConfiguration setUseLazyBlocking(boolean b) {
         useLazyBlocking = b;
+        return this;
+    }
+
+    /** @return the seed of the order of the axioms of a type, or null for their sorted order */
+    @Nullable
+    public Long getAxiomOrderSeed() {
+        return axiomOrderSeed;
+    }
+
+    /**
+     * @param seed seed of the order of the axioms of a type, or null for their sorted order
+     * @return modified instance
+     */
+    public JFactReasonerConfiguration setAxiomOrderSeed(@Nullable Long seed) {
+        axiomOrderSeed = seed;
         return this;
     }
 

@@ -51,11 +51,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -63,6 +65,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
@@ -230,7 +233,8 @@ public class JFactReasoner
      */
     public JFactReasoner(OWLOntology rootOntology, JFactReasonerConfiguration config,
         BufferingMode bufferingMode) {
-        this(rootOntology, importsIncluded(rootOntology), config, bufferingMode);
+        this(rootOntology, importsIncluded(rootOntology, config.getAxiomOrderSeed()), config,
+            bufferingMode);
     }
 
     /**
@@ -238,13 +242,56 @@ public class JFactReasoner
      * @return all axioms in the ontology and its import closure
      */
     public static List<OWLAxiom> importsIncluded(OWLOntology ont) {
+        return importsIncluded(ont, null);
+    }
+
+    /**
+     * @param ont ontology
+     * @param seed seed of the order of the axioms of a type, or null for their sorted order
+     * @return all axioms in the ontology and its import closure
+     */
+    @Original
+    public static List<OWLAxiom> importsIncluded(OWLOntology ont, @Nullable Long seed) {
         // take all axioms in the sequence defined in types, and those of a type sorted: the order
         // of OWLAPI's collections can differ between runs (with the blank node labels of a
         // parse, for example), and absorption and the tableau depend on the order, so the time
-        // to classify could differ by orders of magnitude between runs of the same ontology
+        // to classify could differ by orders of magnitude between runs of the same ontology. A
+        // seed gives another order that is the same in every run, to test with.
+        Comparator<OWLAxiom> order = axiomOrder(seed);
+        List<OWLAxiom> list = new ArrayList<>();
+        types.forEach(t -> add(list,
+            ont.importsClosure().flatMap(o -> o.axioms(t)).distinct().sorted(order)));
+        return list;
+    }
+
+    /**
+     * @param seed seed of the order, or null for the sorted order
+     * @return the order of the axioms of a type
+     */
+    @Original
+    private static Comparator<OWLAxiom> axiomOrder(@Nullable Long seed) {
+        Comparator<OWLAxiom> order = Comparator.naturalOrder();
+        if (seed == null) {
+            return order;
+        }
+        return Comparator.<OWLAxiom>comparingInt(
+            ax -> new Random(ax.toString().hashCode() ^ seed.longValue()).nextInt())
+            .thenComparing(order);
+    }
+
+    /**
+     * @param axioms axioms
+     * @param seed seed of the order, or null for the sorted order
+     * @return the axioms in the sequence of types and, within a type, in the order of the seed,
+     *         as importsIncluded() loads them; axioms of other types follow, sorted
+     */
+    @Original
+    public static List<OWLAxiom> ordered(Collection<OWLAxiom> axioms, @Nullable Long seed) {
+        Comparator<OWLAxiom> order = axiomOrder(seed);
         List<OWLAxiom> list = new ArrayList<>();
         types.forEach(
-            t -> add(list, ont.importsClosure().flatMap(o -> o.axioms(t)).distinct().sorted()));
+            t -> add(list, axioms.stream().filter(ax -> ax.getAxiomType() == t).sorted(order)));
+        add(list, axioms.stream().filter(ax -> !types.contains(ax.getAxiomType())).sorted(order));
         return list;
     }
 
@@ -352,13 +399,16 @@ public class JFactReasoner
             if (!added.isEmpty() || !removed.isEmpty()) {
                 reasonerAxioms.removeAll(removed);
                 reasonerAxioms.addAll(added);
+                // in the order of the first load, not of the sets: the kernel keeps the axioms in
+                // the order they are added, and absorption and the tableau depend on it
+                Long seed = configuration.getAxiomOrderSeed();
                 axioms.clear();
-                axioms.addAll(reasonerAxioms);
+                axioms.addAll(ordered(reasonerAxioms, seed));
                 knownEntities.clear();
                 axioms.forEach(ax -> add(knownEntities, ax.signature()));
                 // set the consistency status to not verified
                 consistencyVerified = null;
-                handleChanges(added.stream(), removed.stream());
+                handleChanges(ordered(added, seed).stream(), ordered(removed, seed).stream());
             }
         }
     }
