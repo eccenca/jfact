@@ -40,7 +40,8 @@ public enum AbsorptionActions {
 
         @Override
         public boolean execute(Axiom ax, AxiomSet tb) {
-            return ax.absorbIntoConcept(tb.tboxHost);
+            // a union of nominals is split first, so that each part is absorbed into a nominal
+            return tb.splitNominalUnion(ax, tb.tboxHost) || ax.absorbIntoConcept(tb.tboxHost);
         }
     },
     /** absorb in concept negation action */

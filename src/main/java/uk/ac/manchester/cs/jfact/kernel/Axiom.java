@@ -50,6 +50,10 @@ public class Axiom implements Serializable {
     /**
      * @param parent parent axiom
      */
+    /** true if the axiom is a part of a split union of nominals */
+    @Original
+    private boolean fromNominalUnion;
+
     public Axiom(@Nullable Axiom parent) {
         origin = parent;
     }
@@ -381,17 +385,27 @@ public class Axiom implements Serializable {
     public boolean absorbIntoConcept(TBox tbox) {
         List<DLTree> cons = new ArrayList<>();
         DLTree bestConcept = null;
+        DLTree nominal = null;
         // finds all primitive concept names
         for (DLTree p : disjuncts) {
             if (InAx.isNegPC(p)) {
-                // FIXME!! review this during implementation of Nominal
-                // Absorption
                 tbox.getStatistics().sAbsCAttempt();
                 cons.add(p);
                 if (getConcept(p).isSystem()) {
                     bestConcept = p;
                 }
+                // nominal absorption, for the parts of a split union of nominals: {a} and C [= D
+                // becomes the rule a -> (not C or D), which applies only to the node of a; a rule
+                // on C would apply to every C, e.g. to every pizza for Country = DomainConcept and
+                // {America ... Italy} in the pizza ontology. For other axioms, a rule on a nominal
+                // isn't always better: a always exists, C may be rare.
+                if (nominal == null && fromNominalUnion && getConcept(p).isSingleton()) {
+                    nominal = p;
+                }
             }
+        }
+        if (nominal != null) {
+            bestConcept = nominal;
         }
         // if no concept names -- return
         if (cons.isEmpty()) {
@@ -416,6 +430,35 @@ public class Axiom implements Serializable {
         tbox.checkToldCycle(concept);
         tbox.clearRelevanceInfo();
         return true;
+    }
+
+    /**
+     * Split ({a} or {b} or ...) and C [= D into {a} and C [= D, {b} and C [= D, ..., which
+     * absorbIntoConcept() absorbs into the nominals.
+     * 
+     * @param tbox tbox
+     * @return the split axioms; empty if the axiom has no union of nominals
+     */
+    @Original
+    public List<Axiom> splitNominalUnion(TBox tbox) {
+        List<Axiom> l = new ArrayList<>();
+        disjuncts.stream().filter(Axiom::isNominalUnion).findFirst().ifPresent(rep -> {
+            tbox.getStatistics().sAbsSplit();
+            absorptionLog.print(" split nominal union ", rep.getChild());
+            rep.getChild().children().forEach(child -> split(l, rep, child));
+        });
+        l.forEach(a -> a.fromNominalUnion = true);
+        return l;
+    }
+
+    /**
+     * @param p element of the axiom
+     * @return true if P is a union of nominals, ({a} or {b} or ...)
+     */
+    @Original
+    private static boolean isNominalUnion(DLTree p) {
+        return InAx.isAnd(p) && p.getChild().getChildren().stream().allMatch(
+            q -> q.isNOT() && q.getChild().isName() && getConcept(q.getChild()).isSingleton());
     }
 
     protected void logOptions(String prefix, List<DLTree> cons, IRI conceptName,
