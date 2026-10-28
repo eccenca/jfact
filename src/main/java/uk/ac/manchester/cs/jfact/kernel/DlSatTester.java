@@ -3349,6 +3349,13 @@ public class DlSatTester implements Serializable {
         // correct graph structure
         List<DlCompletionTreeArc> edges = new ArrayList<>();
         cGraph.merge(from, to, depF, edges);
+        // a loop moved to TO is an edge in both directions: it is returned as one of its two arcs,
+        // so the universal restrictions of TO have to be applied along the other one, too. E.g.
+        // for an R-loop and (all R- C) in TO, nothing added C to TO.
+        List<DlCompletionTreeArc> reverses = new ArrayList<>();
+        edges.stream().filter(DlCompletionTreeArc::isReflexiveEdge).map(DlCompletionTreeArc::getReverse)
+            .filter(r -> !edges.contains(r)).forEach(reverses::add);
+        edges.addAll(reverses);
         // check whether a disjoint roles lead to clash
         if (edges.stream().anyMatch(q -> ifClash(depF, q))) {
             return true;
