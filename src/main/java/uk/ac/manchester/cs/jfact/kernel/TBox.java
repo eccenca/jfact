@@ -1519,7 +1519,7 @@ public class TBox implements Serializable {
         nItems += fillArrays(individuals.getConcepts());
         config.getProgressMonitor().reasonerTaskStarted(ReasonerProgressMonitor.CLASSIFYING);
         duringClassification = true;
-        classifyConcepts(arrayCD, true, "completely defined");
+        classifyConcepts(arrayCD, canUseCompletelyDefined(), "completely defined");
         classifyConcepts(arrayNoCD, false, "regular");
         classifyConcepts(arrayNP, false, "non-primitive");
         duringClassification = false;
@@ -1538,6 +1538,23 @@ public class TBox implements Serializable {
         if (config.getverboseOutput()) {
             config.getLog().print(pTax);
         }
+    }
+
+    /**
+     * A completely defined concept (primitive, with only completely defined told subsumers) is
+     * classified by its told subsumers, without tests, and taken to be satisfiable. That holds
+     * only if nothing else can say something about it: no GCIs (and no reflexive roles with
+     * range and domain, as for the bottom-up phase) and no non-primitive concepts. E.g. with
+     * C1 = not C0 and C0 [= not C3, C3 is below C1; with not C0 [= C3, C3 [= C0 and C7 disjoint
+     * with C0, C7 is unsatisfiable. Both were missed.
+     * 
+     * @return true if completely defined concepts can be classified by their told subsumers
+     */
+    @Original
+    private boolean canUseCompletelyDefined() {
+        return config.getuseCompletelyDefined() && !gcis.isGCI()
+            && !(gcis.isReflexive() && gcis.isRnD()) && concepts.getConcepts()
+                .filter(ClassifiableEntry::isNotSynonym).allMatch(Concept::isPrimitive);
     }
 
     /**
