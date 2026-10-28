@@ -68,9 +68,12 @@ public class JFactReasonerConfiguration implements OWLReasonerConfiguration, Ser
      * are 7-digit strings with ony possible digit are 0-6. The digits on the places 1, 2, ..., 7
      * are for priority of Id, And, Or, Exists, Forall, LE and GE operations respectively. The
      * smaller number means the higher priority. All other constructions (TOP, BOTTOM, etc) has
-     * priority 0.
+     * priority 0. Exists and GE, the generating rules, have the same priority: with GE after
+     * Exists, every new node made its Exists successor before an ancestor got to its GE, so a node
+     * could not be blocked by an ancestor that still lacked the successors for its GE (blocking
+     * condition B4), and the tree grew without end.
      */
-    private static final StringOption IAOEFLG = getOption("IAOEFLG", "1263005");
+    private static final StringOption IAOEFLG = getOption("IAOEFLG", "1263003");
     /**
      * Option 'useSemanticBranching' switch semantic branching on and off. The usage of semantic
      * branching usually leads to faster reasoning, but sometime could give small overhead.
