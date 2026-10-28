@@ -184,9 +184,10 @@ public class DLConceptTaxonomy extends TaxonomyCreator {
         if (classifySynonym()) {
             return true;
         }
-        if (curConcept().getClassTagPlain() == CTTag.COMPLETELYDEFINED) {
+        if (useCompletelyDefined && curConcept().getClassTagPlain() == CTTag.COMPLETELYDEFINED) {
             return false;
-            // true CD concepts can not be unsat
+            // true CD concepts can not be unsat, if they are classified as such: see
+            // TBox.canUseCompletelyDefined()
         }
         // after SAT testing plan would be implemented
         tBox.initCache(curConcept(), false);
