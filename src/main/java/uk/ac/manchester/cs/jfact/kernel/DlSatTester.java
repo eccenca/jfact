@@ -654,6 +654,28 @@ public class DlSatTester implements Serializable {
     }
 
     /**
+     * A node merged into another one has the other's label, but only as far as the merge holds:
+     * if the merge depends on a choice, so does every concept of the label, whatever its own
+     * dependencies. E.g. i0 = i3 or i2 or i5, merged into i3 by a choice, has a deterministic C1
+     * of i3 in its label; the cache made C1 a type of i0.
+     * 
+     * @param merged node, maybe merged into another one
+     * @return model cache of the node it is merged into, with its concepts nondeterministic if a
+     *         merge on the way depends on a choice
+     */
+    @Original
+    protected ModelCacheInterface createModelCacheOfMerged(DlCompletionTree merged) {
+        boolean nondeterministic = false;
+        DlCompletionTree node = merged;
+        while (node.isPBlocked()) {
+            nondeterministic |= !node.getPurgeDep().isEmpty();
+            node = node.getBlocker();
+        }
+        return new ModelCacheIan(dlHeap, node, encounterNominal, tBox.nC, tBox.nR.get(), options,
+            nondeterministic);
+    }
+
+    /**
      * check whether node may be (un)cached; save node if something is changed
      * 
      * @param node node
@@ -1105,7 +1127,7 @@ public class DlSatTester implements Serializable {
     public ModelCacheInterface buildCacheByCGraph(boolean sat) {
         if (sat) {
             // here we need actual (not a p-blocked) root of the tree
-            return createModelCache(getRootNode());
+            return createModelCacheOfMerged(cGraph.getUnresolvedRoot());
         } else {
             // unsat => cache is just bottom
             return ModelCacheConst.createConstCache(BP_BOTTOM);

@@ -322,6 +322,12 @@ public class DlCompletionGraph implements Serializable {
         return nodeBase.get(0).resolvePBlocker();
     }
 
+    /** @return the root node, even if it is merged into another node */
+    @Original
+    public DlCompletionTree getUnresolvedRoot() {
+        return nodeBase.get(0);
+    }
+
     /**
      * @param i i
      * @return dl completion tree at index i

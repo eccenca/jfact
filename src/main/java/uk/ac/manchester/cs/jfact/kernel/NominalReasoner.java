@@ -63,7 +63,7 @@ public class NominalReasoner extends DlSatTester {
      */
     @PortedFrom(file = "ReasonerNom.h", name = "registerNominalCache")
     protected void registerNominalCache(Individual p) {
-        dlHeap.setCache(p.getpName(), createModelCache(p.getNode().resolvePBlocker()));
+        dlHeap.setCache(p.getpName(), createModelCacheOfMerged(p.getNode()));
     }
 
     /**

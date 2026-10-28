@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import org.roaringbitmap.RoaringBitmap;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.chainsaw.FastSet;
 import uk.ac.manchester.cs.chainsaw.FastSetFactory;
@@ -90,10 +91,31 @@ public class ModelCacheIan extends ModelCacheInterface {
      */
     public ModelCacheIan(DLDag heap, DlCompletionTree p, boolean flagNominals, int nC, int nR,
         JFactReasonerConfiguration simpleRules) {
+        this(heap, p, flagNominals, nC, nR, simpleRules, false);
+    }
+
+    /**
+     * @param heap heap
+     * @param p p
+     * @param flagNominals flagNominals
+     * @param nC nC
+     * @param nR nR
+     * @param simpleRules simpleRules
+     * @param nondeterministic true if the node's label holds only through a choice, e.g. a merge
+     *        that depends on one: then no concept in it is deterministic
+     */
+    @Original
+    public ModelCacheIan(DLDag heap, DlCompletionTree p, boolean flagNominals, int nC, int nR,
+        JFactReasonerConfiguration simpleRules, boolean nondeterministic) {
         this(flagNominals, nC, nR, simpleRules);
+        this.nondeterministic = nondeterministic;
         initCacheByLabel(heap, p);
         initRolesFromArcs(p);
     }
+
+    /** true if no concept of the label is deterministic, see the constructor */
+    @Original
+    private boolean nondeterministic;
 
     /**
      * @param flagNominals flagNominals
@@ -119,7 +141,7 @@ public class ModelCacheIan extends ModelCacheInterface {
     @PortedFrom(file = "modelCacheIan.h", name = "processLabelInterval")
     private void processLabelInterval(DLDag dlHeap, Stream<ConceptWDep> start) {
         start.forEach(p -> processConcept(dlHeap.get(p.getConcept()), p.getConcept() > 0,
-            p.getDep().isEmpty()));
+            !nondeterministic && p.getDep().isEmpty()));
     }
 
     /**
