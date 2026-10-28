@@ -2273,7 +2273,8 @@ public class TBox implements Serializable {
         if (c.isTop()) {
             return null;
         }
-        if (!(c.isSingleton() && d.isName()) && DLTree.equalTrees(c.getDescription(), d)) {
+        // no definition for a nominal (see addNonprimitiveDefinition()): D [= {C} would be lost
+        if (!c.isSingleton() && DLTree.equalTrees(c.getDescription(), d)) {
             makeNonPrimitive(c, d);
         } else {
             return cn;
@@ -2426,14 +2427,14 @@ public class TBox implements Serializable {
         }
         // nothing to do for the case C := D for named concepts C,D with D = C
         // already
-        if (right != null) {
-            if (resolveSynonym(right).equals(left)) {
-                return true;
-            }
-            // can't have C=D where C is a nominal and D is a concept
-            if (left.isSingleton() && !right.isSingleton()) {
-                return false;
-            }
+        if (right != null && resolveSynonym(right).equals(left)) {
+            return true;
+        }
+        // can't have C=D where C is a nominal and D is a concept: the definition would be unfolded
+        // only where {C} is in a label, so D [= {C} would be lost. This holds for a complex D, too:
+        // e.g. C5 = {i6} makes C5 a synonym of i6, and C5 = (<= 2 r) then defined i6.
+        if (left.isSingleton() && (right == null || !right.isSingleton())) {
+            return false;
         }
         // check the case whether C=RHS or C [= \top
         if (left.canInitNonPrim(rightOrigin)) {
@@ -2460,7 +2461,8 @@ public class TBox implements Serializable {
             return false;
         }
         Concept ci2 = getCI(c2);
-        if (c.isSingleton() && ci2 != null && !resolveSynonym(ci2).isSingleton()) {
+        // as in addNonprimitiveDefinition(): no definition for a nominal, unless by a nominal
+        if (c.isSingleton() && (ci2 == null || !resolveSynonym(ci2).isSingleton())) {
             return false;
         }
         if (config.getalwaysPreferEquals() && c.isPrimitive()) {
@@ -2980,8 +2982,14 @@ public class TBox implements Serializable {
             changed.set(false);
             individuals.getConcepts().filter(ClassifiableEntry::isNotSynonym)
                 .filter(Individual::isHasSP).forEach(pi -> {
-                    transformSingletonWithSP(pi).removeSelfFromDescription();
-                    changed.set(true);
+                    Individual i = transformSingletonWithSP(pi);
+                    if (i == null) {
+                        // the singleton parents became synonyms of PI in this loop
+                        pi.setHasSP(false);
+                    } else {
+                        i.removeSelfFromDescription();
+                        changed.set(true);
+                    }
                 });
         } while (changed.get());
         // update nymber of synonyms
@@ -2995,6 +3003,7 @@ public class TBox implements Serializable {
      * @param p p
      * @return individual for concept
      */
+    @Nullable
     @PortedFrom(file = "dlTBox.h", name = "getSPForConcept")
     public Individual getSPForConcept(Concept p) {
         if (p.hasToldSubsumers()) {
@@ -3002,6 +3011,12 @@ public class TBox implements Serializable {
             assert toldSubsumers != null;
             for (ClassifiableEntry r : toldSubsumers) {
                 Concept i = (Concept) r;
+                // a told subsumer that became a synonym of P in transformSingletonHierarchy() is
+                // P itself: e.g. for C3 = C7, C7 = {i8} and i8 : C3, i8 was made a synonym of
+                // itself, and resolving it never ended
+                if (resolveSynonym(i) == p) {
+                    continue;
+                }
                 if (i.isSingleton()) {
                     // found the end of the chain
                     return (Individual) i;
@@ -3012,13 +3027,18 @@ public class TBox implements Serializable {
                 }
             }
         }
-        // will always have found the entry
-        throw new UnreachableSituationException();
+        // no singleton parent other than P itself
+        return null;
     }
 
+    @Nullable
     @PortedFrom(file = "dlTBox.h", name = "transformSingletonWithSP")
     private Individual transformSingletonWithSP(Concept p) {
         Individual i = getSPForConcept(p);
+        // the chain of singleton parents can lead back to P itself
+        if (i == null || i == p) {
+            return null;
+        }
         // make p a synonym of i
         if (p.isSingleton()) {
             i.addRelated((Individual) p);
