@@ -6,9 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- The configuration option `axiomOrderSeed`, also read from the system property `jfact.axiomOrderSeed`, loads the axioms in another order given by the seed, the same in every run. Without it, the order stays the sorted one. It is for testing: JFact's results must not depend on the order, but they did (see below). Axioms added or removed later (`flush()`) are now given to the kernel in the same order as at the first load, not in the order of a set.
+
 ### Changed
 
 - After a test whose clash depended on a choice of the model of the individuals, every later test started from that model without its choices and made them all again, as without the change in 5.0.4-eccenca.5: classifying the wine ontology took 6.5 seconds, now 1.7. As in this fork of HermiT, only the next 1, 2, 4… tests (up to 1,024 after such clashes in a row) now start without the choices; then the choices are made again and kept for the tests after. The model's choices are no longer kept if they merge the node that tests put their concepts on into an individual, as the concepts of a test would then not depend on that merge.
+
+### Fixed
+
+On 3,000 random ontologies with nominals, JFact gave a different answer from HermiT for 50, in 20 of them "consistent" for an inconsistent ontology; now for none, in the sorted, the reversed and two shuffled orders of the axioms. Almost all of these bugs are in upstream JFact too (no upstream issues yet).
+
+- Definitions in a cycle (e.g. `A = r some B`, `B = s some A`) were unfolded as if they were not cyclic, which gave wrong subsumptions and unsatisfiable classes. A cycle through non-primitive definitions is now turned into a primitive definition and a GCI. Whether a concept is referenced by others missed references in universal and maximum restrictions and in data ranges.
+- Classes were classified by their told subsumers alone ("completely defined") also when GCIs, or a reflexive role with range and domain, could add subsumers, so that subsumptions were missed.
+- A merge that moved a loop of a node (an edge to itself) applied universal restrictions only along one of the two arcs, and a merge did not carry an edge's dependencies when it moved the edge, so that backjumping could skip a choice that a clash depended on.
+- A fact derived through a functional (at most one) neighbour did not depend on the restriction that made it functional, with the same effect.
+- A GCI whose left side is a union of nominals was absorbed in a way that lost some of its consequences; it is now split into one GCI per nominal.
+- Generating restrictions (`some` and `min`) had different priorities, so that a node could keep generating successors for `some` and never reach the `min` of an ancestor, and the search did not end. They now have the same priority, and the blocking of SHIQ falls back to pairwise blocking when its optimised conditions don't block a node.
+- A class defined as a complex concept and a nominal at the same time (e.g. `C = {i}` and `C = r some D`) was turned into a definition of the nominal by the complex concept, and a nominal could become its own told subsumer, which lost axioms or failed with a stack overflow.
+- An individual merged into another one that is itself merged further (a chain of merges) was taken as the same as the first one only, and such a merge counted as deterministic even when it depended on a choice.
+- The model cache of a node that was merged into an individual by a choice was taken as deterministic, so that later tests reused a model that no longer held.
 
 ## [5.0.4-eccenca.8] 2026-10-24
 
