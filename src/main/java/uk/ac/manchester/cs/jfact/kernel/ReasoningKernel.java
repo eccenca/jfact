@@ -673,7 +673,13 @@ public class ReasoningKernel implements Serializable {
      */
     @PortedFrom(file = "Kernel.h", name = "checkFunctionality")
     private boolean checkFunctionality(Role r) {
-        // r is transitive iff \ER.C and \ER.\not C is unsatisfiable
+        if (r.isDataRole()) {
+            // a data role is functional iff >= 2 R is unsatisfiable. The test below with a fresh
+            // literal, a string, found every data role with a range that excludes strings (e.g.
+            // xsd:integer) functional: the fresh literal couldn't be a value at all
+            return !checkSatTree(DLTreeFactory.createSNFGE(2, DLTreeFactory.createRole(r), DLTreeFactory.createTop()));
+        }
+        // r is functional iff \ER.C and \ER.\not C is unsatisfiable
         DLTree tmp = DLTreeFactory.createSNFExists(DLTreeFactory.createRole(r).copy(),
             DLTreeFactory.createSNFNot(getFreshFiller(r)));
         tmp = DLTreeFactory.createSNFAnd(tmp,
