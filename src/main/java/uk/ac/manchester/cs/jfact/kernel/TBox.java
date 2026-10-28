@@ -2609,7 +2609,13 @@ public class TBox implements Serializable {
         initToldSubsumers();
         transformToldCycles();
         transformSingletonHierarchy();
+        // making individuals and concepts synonyms of individuals can close a cycle of told
+        // subsumers (e.g. i4 [= C4 [= C6 [= C3, with C3 and i2 synonyms of i4 and i2 : C4), which
+        // calculateTSDepth followed until the stack overflowed;
+        transformToldCycles();
         absorbAxioms();
+        // so can absorption, with the auxiliary concepts it makes (e.g. C [= aux [= D [= C)
+        transformToldCycles();
         setToldTop();
         buildDAG();
         fillsClassificationTag();
