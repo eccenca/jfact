@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -71,5 +73,25 @@ class LoadOrderTest {
         assertNotEquals(sorted, seeded);
         assertEquals(seeded, JFactReasoner.importsIncluded(o, Long.valueOf(1)));
         assertNotEquals(seeded, JFactReasoner.importsIncluded(o, Long.valueOf(2)));
+    }
+
+    @Test
+    void shouldOrderChangedAxiomsAsTheFirstLoad() throws OWLOntologyCreationException {
+        // flush() gives the kernel the added axioms in this order, not in that of a set
+        OWLOntologyManager m = OWLManager.createOWLOntologyManager();
+        OWLDataFactory df = m.getOWLDataFactory();
+        OWLOntology o = m.createOntology(IRI.create("urn:test:main"));
+        for (int i = 0; i < 30; i++) {
+            m.addAxiom(o, df.getOWLSubClassOfAxiom(df.getOWLClass(IRI.create("urn:test#C" + i)),
+                df.getOWLClass(IRI.create("urn:test#D" + i % 7))));
+            m.addAxiom(o, df.getOWLDeclarationAxiom(df.getOWLClass(IRI.create("urn:test#C" + i))));
+        }
+        for (Long seed : new Long[] {null, Long.valueOf(1)}) {
+            List<OWLAxiom> loaded = JFactReasoner.importsIncluded(o, seed);
+            List<OWLAxiom> reversed = new ArrayList<>(loaded);
+            Collections.reverse(reversed);
+            assertEquals(loaded, JFactReasoner.ordered(new LinkedHashSet<>(reversed), seed));
+            assertEquals(loaded, JFactReasoner.ordered(new HashSet<>(loaded), seed));
+        }
     }
 }
