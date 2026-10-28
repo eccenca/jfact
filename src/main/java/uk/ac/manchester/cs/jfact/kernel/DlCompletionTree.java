@@ -18,7 +18,9 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
@@ -430,7 +432,38 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
      * @return check blocking condition for SHIQ logic using optimised blocking
      */
     public boolean isBlockedBySHIQ(DLDag dag, DlCompletionTree p) {
-        return isCommonlyBlockedBy(dag, p) && (isCBlockedBy(dag, p) || isABlockedBy(dag, p));
+        return isCommonlyBlockedBy(dag, p) && (isCBlockedBy(dag, p) || isABlockedBy(dag, p))
+            || isPairwiseBlockedBy(p);
+    }
+
+    /**
+     * Pairwise blocking, the standard blocking for SHIQ: L(w) = L(w'), L(v) = L(v') and the edges
+     * v-w and v'-w' have the same roles, for parents v of w and v' of w', all blockable. The
+     * optimised conditions above may fail where it holds, and then nothing blocked a node: e.g.
+     * for (some p C) in L(w') satisfied by v' with s = p-, or (>= 2 s) in L(v) with w an
+     * s-successor of v (B6), so the tree grew without end.
+     * 
+     * @param p candidate blocker w'
+     * @return true if this node w is pairwise blocked by P
+     */
+    @Original
+    private boolean isPairwiseBlockedBy(DlCompletionTree p) {
+        if (!hasParent() || !p.hasParent()) {
+            return false;
+        }
+        DlCompletionTree v = getParentNode();
+        DlCompletionTree vp = p.getParentNode();
+        return v.isBlockableNode() && vp.isBlockableNode() && label.lesserequal(p.label)
+            && p.label.lesserequal(label) && v.label.lesserequal(vp.label)
+            && vp.label.lesserequal(v.label) && parentArcRoles().equals(p.parentArcRoles());
+    }
+
+    /** @return the roles of the edges between this node and its parent */
+    @Original
+    private Set<Role> parentArcRoles() {
+        DlCompletionTree v = getParentNode();
+        return neighbour.stream().filter(q -> q.getArcEnd() == v && !q.isIBlocked())
+            .map(DlCompletionTreeArc::getRole).collect(Collectors.toSet());
     }
 
     // WARNING!! works only for blockable nodes
