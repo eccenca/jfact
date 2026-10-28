@@ -2766,8 +2766,10 @@ public class DlSatTester implements Serializable {
         assert nom.getNode() != null;
         // if node for NOM was purged due to merge -- find proper one
         DlCompletionTree realNode = nom.getNode().resolvePBlocker(dep);
-        // check if merging will lead to clash because of disjoint roles
-        if (r.isDisjoint() && checkDisjointRoleClash(curNode, realNode, r, dep)) {
+        // check if merging will lead to clash because of disjoint roles; an edge to the node
+        // itself (e.g. {i} \exists R.{i}, or after merges) is a loop
+        if (realNode == curNode ? isLoopClash(curNode, r, dep)
+            : r.isDisjoint() && checkDisjointRoleClash(curNode, realNode, r, dep)) {
             return true;
         }
         // here we are sure that there is a nominal connected to a root node
