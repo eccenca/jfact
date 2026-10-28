@@ -51,17 +51,20 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
@@ -228,7 +231,8 @@ public class JFactReasoner
      */
     public JFactReasoner(OWLOntology rootOntology, JFactReasonerConfiguration config,
         BufferingMode bufferingMode) {
-        this(rootOntology, importsIncluded(rootOntology), config, bufferingMode);
+        this(rootOntology, importsIncluded(rootOntology, config.getAxiomOrderSeed()), config,
+            bufferingMode);
     }
 
     /**
@@ -236,13 +240,31 @@ public class JFactReasoner
      * @return all axioms in the ontology and its import closure
      */
     public static List<OWLAxiom> importsIncluded(OWLOntology ont) {
+        return importsIncluded(ont, null);
+    }
+
+    /**
+     * @param ont ontology
+     * @param seed seed of the order of the axioms of a type, or null for their sorted order
+     * @return all axioms in the ontology and its import closure
+     */
+    @Original
+    public static List<OWLAxiom> importsIncluded(OWLOntology ont, @Nullable Long seed) {
         // take all axioms in the sequence defined in types, and those of a type sorted: the order
         // of OWLAPI's collections can differ between runs (with the blank node labels of a
         // parse, for example), and absorption and the tableau depend on the order, so the time
-        // to classify could differ by orders of magnitude between runs of the same ontology
+        // to classify could differ by orders of magnitude between runs of the same ontology. A
+        // seed gives another order that is the same in every run, to test with.
+        Comparator<OWLAxiom> order = Comparator.naturalOrder();
+        if (seed != null) {
+            order = Comparator.<OWLAxiom>comparingInt(
+                ax -> new Random(ax.toString().hashCode() ^ seed.longValue()).nextInt())
+                .thenComparing(order);
+        }
         List<OWLAxiom> list = new ArrayList<>();
-        types.forEach(
-            t -> add(list, ont.importsClosure().flatMap(o -> o.axioms(t)).distinct().sorted()));
+        Comparator<OWLAxiom> o2 = order;
+        types.forEach(t -> add(list,
+            ont.importsClosure().flatMap(o -> o.axioms(t)).distinct().sorted(o2)));
         return list;
     }
 

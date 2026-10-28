@@ -1,8 +1,10 @@
 package bugs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -49,5 +51,25 @@ class LoadOrderTest {
         List<OWLAxiom> subClassAxioms = JFactReasoner.importsIncluded(o).stream()
             .filter(ax -> ax instanceof OWLSubClassOfAxiom).collect(Collectors.toList());
         assertEquals(axioms.stream().sorted().collect(Collectors.toList()), subClassAxioms);
+    }
+
+    @Test
+    void shouldLoadTheAxiomsInTheOrderOfASeed() throws OWLOntologyCreationException {
+        OWLOntologyManager m = OWLManager.createOWLOntologyManager();
+        OWLDataFactory df = m.getOWLDataFactory();
+        OWLOntology o = m.createOntology(IRI.create("urn:test:main"));
+        for (int i = 0; i < 50; i++) {
+            m.addAxiom(o, df.getOWLSubClassOfAxiom(df.getOWLClass(IRI.create("urn:test#C" + i)),
+                df.getOWLClass(IRI.create("urn:test#D" + i % 7))));
+        }
+        List<OWLAxiom> sorted = JFactReasoner.importsIncluded(o, null);
+        assertEquals(JFactReasoner.importsIncluded(o), sorted);
+        List<OWLAxiom> seeded = JFactReasoner.importsIncluded(o, Long.valueOf(1));
+        // another order of the same axioms, the same in every call
+        assertEquals(new HashSet<>(sorted), new HashSet<>(seeded));
+        assertEquals(sorted.size(), seeded.size());
+        assertNotEquals(sorted, seeded);
+        assertEquals(seeded, JFactReasoner.importsIncluded(o, Long.valueOf(1)));
+        assertNotEquals(seeded, JFactReasoner.importsIncluded(o, Long.valueOf(2)));
     }
 }
