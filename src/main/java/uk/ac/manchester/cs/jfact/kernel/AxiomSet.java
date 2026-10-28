@@ -9,6 +9,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.jfact.helpers.DLTree;
 import uk.ac.manchester.cs.jfact.helpers.DLTreeFactory;
@@ -137,6 +138,18 @@ public class AxiomSet implements Serializable {
     }
 
     /**
+     * split the union of nominals in a given axiom
+     * 
+     * @param p p
+     * @param tbox tbox
+     * @return true if the union was split
+     */
+    @Original
+    protected boolean splitNominalUnion(Axiom p, TBox tbox) {
+        return insertSplit(p.splitNominalUnion(tbox));
+    }
+
+    /**
      * split given axiom
      * 
      * @param p
@@ -147,7 +160,11 @@ public class AxiomSet implements Serializable {
      */
     @PortedFrom(file = "tAxiomSet.h", name = "split")
     protected boolean split(Axiom p, TBox tbox) {
-        List<Axiom> splitted = p.split(tbox);
+        return insertSplit(p.split(tbox));
+    }
+
+    @Original
+    private boolean insertSplit(List<Axiom> splitted) {
         if (splitted.isEmpty()) {
             // nothing to split
             return false;
