@@ -721,9 +721,13 @@ public class DlCompletionGraph implements Serializable {
         }
         Role r = edge.getRole();
         assert r != null;
+        // the moved edge depends on the merge and on whatever the edge itself depended on: e.g.
+        // an edge made by a choice of the model of the nominal cloud, moved by a merge without
+        // dependencies, made a clash with it look like it depended on no choice
+        DepSet edgeDep = DepSet.plus(dep, edge.getDep());
         // we shall copy reflexive edges in a specific way
         if (edge.isReflexiveEdge()) {
-            return createLoop(node, r, dep);
+            return createLoop(node, r, edgeDep);
         }
         DlCompletionTree to = edge.getArcEnd();
         // invalidate old edge
@@ -733,9 +737,9 @@ public class DlCompletionGraph implements Serializable {
         Optional<DlCompletionTreeArc> findAny = node.getNeighbour().stream()
             .filter(p -> p.getArcEnd() == to && p.isPredEdge() != isPredEdge).findAny();
         if (findAny.isPresent()) {
-            return addRoleLabel(node, to, !isPredEdge, r, dep);
+            return addRoleLabel(node, to, !isPredEdge, r, edgeDep);
         }
-        return addRoleLabel(node, to, isPredEdge, r, dep);
+        return addRoleLabel(node, to, isPredEdge, r, edgeDep);
     }
 
     /**
