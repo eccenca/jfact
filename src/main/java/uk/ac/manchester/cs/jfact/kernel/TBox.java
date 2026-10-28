@@ -6,6 +6,7 @@ package uk.ac.manchester.cs.jfact.kernel;
  This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details.
  You should have received a copy of the GNU Lesser General Public License along with this library; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA*/
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static org.semanticweb.owlapi.util.OWLAPIStreamUtils.asList;
 import static uk.ac.manchester.cs.jfact.helpers.DLTreeFactory.buildDisjAux;
 import static uk.ac.manchester.cs.jfact.helpers.DLTreeFactory.createInverse;
@@ -34,7 +35,11 @@ import static uk.ac.manchester.cs.jfact.kernel.KBStatus.KBREALISED;
 import static uk.ac.manchester.cs.jfact.kernel.Role.resolveRole;
 import static uk.ac.manchester.cs.jfact.kernel.RoleMaster.addRoleSynonym;
 import static uk.ac.manchester.cs.jfact.kernel.Token.CNAME;
+import static uk.ac.manchester.cs.jfact.kernel.Token.DATAEXPR;
+import static uk.ac.manchester.cs.jfact.kernel.Token.DNAME;
+import static uk.ac.manchester.cs.jfact.kernel.Token.FORALL;
 import static uk.ac.manchester.cs.jfact.kernel.Token.INAME;
+import static uk.ac.manchester.cs.jfact.kernel.Token.LE;
 import static uk.ac.manchester.cs.jfact.kernel.Token.NOT;
 import static uk.ac.manchester.cs.jfact.kernel.Token.OR;
 import static uk.ac.manchester.cs.jfact.kernel.Token.SELF;
@@ -2566,6 +2571,7 @@ public class TBox implements Serializable {
         preprocessRelated();
         // FIXME!! find a proper place for this
         transformExtraSubsumptions();
+        transformCyclicDefinitions();
         initToldSubsumers();
         transformToldCycles();
         transformSingletonHierarchy();
@@ -2623,11 +2629,19 @@ public class TBox implements Serializable {
                 return true;
             }
             // check if we already processed D
-            if (!processed.isEmpty()) {
+            if (processed.contains(d)) {
                 return false;
             }
             // recurse here
             return isReferenced(c, d, processed);
+        }
+        // restrictions: the role is on the left, the concept on the right
+        if (tree.token() == FORALL || tree.token() == LE) {
+            return isReferenced(c, tree.getRight(), processed);
+        }
+        // data ranges don't refer to concepts
+        if (tree.token() == DATAEXPR || tree.token() == DNAME) {
+            return false;
         }
         // operations with a single concept
         if (tree.getChildren().size() == 1) {
@@ -2697,6 +2711,64 @@ public class TBox implements Serializable {
             it.remove();
         }
         extraConceptDefs.clear();
+    }
+
+    /**
+     * Transform every definition C = D with C referenced in D, directly or through other
+     * definitions, into C [= D with GCI D [= C, as transformExtraSubsumptions() does for a cyclic
+     * C with extra subsumptions. A definition is unfolded only where C or not C is in a label: for
+     * a cycle, that's not enough, e.g. C = not C has no model, but no label ever has C or not C,
+     * so the KB was found consistent. A path through a primitive concept is no such cycle: its
+     * description is applied wherever it is in a label (e.g. C = (C1 or C2) with C1 [= C, or
+     * C = {a b} with a : C), and the GCI would make reasoning much harder.
+     */
+    @Original
+    void transformCyclicDefinitions() {
+        List<Concept> cyclic = concepts.getConcepts()
+            .filter(c -> c.isNotSynonym() && !c.isPrimitive() && !c.isTop() && !c.isBottom()
+                && c.getDescription() != null
+                && isDefinitionallyCyclic(c, c.getDescription(), new HashSet<>()))
+            .collect(toList());
+        for (Concept c : cyclic) {
+            DLTree d = c.getDescription().copy();
+            // C [= D
+            c.setPrimitive(true);
+            c.initToldSubsumers();
+            // D [= C, as a GCI: addSubsumeAxiom() would make C = D again
+            processGCI(d, getTree(c));
+        }
+    }
+
+    /**
+     * @param c concept
+     * @param tree tree
+     * @param processed defined concepts explored
+     * @return true if C is referenced in TREE, directly or through the descriptions of
+     *         non-primitive concepts
+     */
+    @Original
+    private boolean isDefinitionallyCyclic(Concept c, DLTree tree, Set<Concept> processed) {
+        if (tree.isName()) {
+            Concept d = (Concept) tree.elem().getNE();
+            if (c.equals(d)) {
+                return true;
+            }
+            DLTree description = d.getDescription();
+            if (d.isPrimitive() || description == null || !processed.add(d)) {
+                return false;
+            }
+            return isDefinitionallyCyclic(c, description, processed);
+        }
+        // restrictions: the role is on the left, the concept on the right
+        if (tree.token() == FORALL || tree.token() == LE) {
+            return isDefinitionallyCyclic(c, tree.getRight(), processed);
+        }
+        // data ranges don't refer to concepts
+        if (tree.token() == DATAEXPR || tree.token() == DNAME) {
+            return false;
+        }
+        return tree.getChildren().stream()
+            .anyMatch(child -> isDefinitionallyCyclic(c, child, processed));
     }
 
     /**
