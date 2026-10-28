@@ -2497,6 +2497,10 @@ public class DlSatTester implements Serializable {
             rFuncRestriction.getReference());
         DlCompletionTree succ = functionalArc.getArcEnd();
         newDep.add(curConceptDepSet);
+        // the existing neighbour is used because of the functional restriction, so the new facts
+        // depend on it, too: e.g. on the choice of (<= 1 Q) in (<= 1 Q) or (<= 2 Q) for R [= Q;
+        // without it, a clash with them looked like it depended on no choice
+        newDep.add(rFuncRestriction.getReference().getDep());
         if (r.isDisjoint() && checkDisjointRoleClash(curNode, succ, r, newDep)) {
             return true;
         }
