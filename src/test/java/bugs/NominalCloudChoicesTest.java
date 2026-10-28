@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.io.StringDocumentSource;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.reasoner.InferenceType;
@@ -19,7 +20,8 @@ import uk.ac.manchester.cs.jfact.JFactFactory;
 
 /**
  * Tests start from the model of the nominal cloud with its choices. A test whose clash depends on
- * one of these choices is repeated without them, as before.
+ * one of these choices is repeated without them, as before, and so are a few next tests; then the
+ * cloud makes its choices again. The expected results are HermiT's.
  */
 class NominalCloudChoicesTest {
 
@@ -28,7 +30,7 @@ class NominalCloudChoicesTest {
     private static OWLReasoner reasoner(String axioms) throws OWLOntologyCreationException {
         OWLOntology o = OWLManager.createOWLOntologyManager()
             .loadOntologyFromOntologyDocument(new StringDocumentSource(
-                "Prefix(:=<" + NS + ">)\nOntology(<urn:test>\n" + axioms + "\n)"));
+            "Prefix(:=<" + NS + ">)\nOntology(<urn:test>\n" + axioms + "\n)"));
         OWLReasoner r = new JFactFactory().createReasoner(o);
         r.precomputeInferences(InferenceType.CLASS_HIERARCHY, InferenceType.CLASS_ASSERTIONS);
         return r;
@@ -40,6 +42,12 @@ class NominalCloudChoicesTest {
                 .getOWLNamedIndividual(IRI.create(NS + individual)), true)
             .entities().map(c -> c.getIRI().getShortForm())
             .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static Set<String> superClasses(OWLReasoner r, String c) {
+        OWLDataFactory df = OWLManager.getOWLDataFactory();
+        return r.getSuperClasses(df.getOWLClass(IRI.create(NS + c)), true).entities()
+            .map(x -> x.getIRI().getShortForm()).collect(Collectors.toCollection(TreeSet::new));
     }
 
     @Test
@@ -84,5 +92,80 @@ class NominalCloudChoicesTest {
             "ObjectPropertyAssertion(:r :i4 :i4)", "ObjectPropertyAssertion(:r :i4 :i3)"));
         assertEquals(Set.of("C0", "C3"), types(r, "i3"));
         assertEquals(Set.of("C0", "C3"), types(r, "i4"));
+    }
+
+    @Test
+    void shouldKeepTheEntryOfTheFirstChoiceWhenMakingTheChoicesAgain()
+        throws OWLOntologyCreationException {
+        // making the choices again overwrote the barrier that keeps the entry of the cloud's first
+        // choice, so later tests left out that disjunction and found models that aren't
+        OWLReasoner r = reasoner(String.join("\n",
+            "EquivalentClasses(:C9 ObjectOneOf(:i2 :i1))",
+            "SubClassOf(:C10 :C1)",
+            "EquivalentClasses(:C4 :C6)",
+            "SubClassOf(:C7 ObjectSomeValuesFrom(:s ObjectComplementOf(:C3)))",
+            "SubClassOf(:C2 ObjectOneOf(:i0 :i4 :i3))",
+            "EquivalentClasses(:C4 :C5)",
+            "SubClassOf(:C9 ObjectSomeValuesFrom(:p ObjectIntersectionOf(ObjectOneOf(:i1 :i4 "
+                + ":i3) :C8)))",
+            "DisjointClasses(:C10 :C6)",
+            "SubClassOf(:C1 :C8)",
+            "SubClassOf(:C7 :C3)",
+            "SubClassOf(:C3 ObjectSomeValuesFrom(:s ObjectUnionOf(:C11 ObjectSomeValuesFrom(:p "
+                + ":C9))))",
+            "SubClassOf(:C3 ObjectComplementOf(:C6))",
+            "EquivalentClasses(:C10 :C2)",
+            "EquivalentClasses(:C6 ObjectUnionOf(ObjectComplementOf(:C9) :C0))",
+            "SubClassOf(:C9 ObjectSomeValuesFrom(:r ObjectMaxCardinality(2 :s)))",
+            "SubClassOf(:C0 ObjectHasValue(:r :i1))",
+            "SubObjectPropertyOf(:p :r)",
+            "FunctionalObjectProperty(:s)",
+            "ObjectPropertyAssertion(:r :i1 :i3)",
+            "ClassAssertion(ObjectHasValue(:q :i2) :i2)",
+            "ClassAssertion(:C8 :i1)",
+            "ObjectPropertyAssertion(:r :i3 :i3)",
+            "ClassAssertion(ObjectAllValuesFrom(:s ObjectUnionOf(:C6 :C0)) :i4)",
+            "ClassAssertion(ObjectIntersectionOf(ObjectAllValuesFrom(:r :C0) :C10) :i4)",
+            "ObjectPropertyAssertion(:q :i2 :i0)",
+            "ClassAssertion(:C10 :i1)",
+            "ObjectPropertyAssertion(:s :i4 :i0)",
+            "ClassAssertion(:C10 :i4)",
+            "ObjectPropertyAssertion(:r :i0 :i3)"));
+        assertEquals(Set.of("C4", "C5", "C6"), types(r, "i0"));
+        assertEquals(Set.of("i1", "i4"), r
+            .getSameIndividuals(OWLManager.getOWLDataFactory()
+                .getOWLNamedIndividual(IRI.create(NS + "i1")))
+            .entities().map(i -> i.getIRI().getShortForm()).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void shouldNotKeepChoicesThatMergeTheRoot() throws OWLOntologyCreationException {
+        // the choices made again merged the root, which tests put their concepts on, into a
+        // nominal; the concepts didn't depend on that merge, so a clash with them was taken for
+        // unsatisfiability: Thing came out as a subclass of C8
+        OWLReasoner r = reasoner(String.join("\n",
+            "EquivalentClasses(:C8 ObjectUnionOf(ObjectSomeValuesFrom(:p ObjectOneOf(:i1 :i2)) "
+                + "ObjectIntersectionOf(:C1 ObjectUnionOf(:C6 :C10))))",
+            "DisjointClasses(:C1 :C11)",
+            "EquivalentClasses(:C13 :C1)",
+            "SubClassOf(:C6 :C2)",
+            "EquivalentClasses(:C2 :C7)",
+            "SubClassOf(:C12 ObjectComplementOf(:C5))",
+            "EquivalentClasses(:C0 ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q :C3)))",
+            "EquivalentClasses(:C12 ObjectComplementOf(:C13))",
+            "SubClassOf(:C0 ObjectComplementOf(:C12))",
+            "EquivalentClasses(:C1 ObjectIntersectionOf(ObjectComplementOf(:C7) "
+                + "ObjectComplementOf(:C2)))",
+            "SubClassOf(:C1 ObjectUnionOf(ObjectIntersectionOf(ObjectIntersectionOf(:C11 :C1) "
+                + "ObjectComplementOf(:C5)) ObjectOneOf(:i3)))",
+            "InverseObjectProperties(:q :p)",
+            "SubObjectPropertyOf(:p :q)",
+            "ClassAssertion(ObjectUnionOf(:C4 ObjectUnionOf(:C3 :C4)) :i0)",
+            "ObjectPropertyAssertion(:p :i1 :i3)",
+            "ClassAssertion(ObjectIntersectionOf(ObjectAllValuesFrom(:p :C12) "
+                + "ObjectUnionOf(:C3 :C2)) :i3)",
+            "ClassAssertion(:C3 :i3)"));
+        assertEquals(Set.of("Thing"), superClasses(r, "C10"));
+        assertEquals(Set.of("C3", "C8"), superClasses(r, "C0"));
     }
 }

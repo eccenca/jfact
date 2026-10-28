@@ -29,6 +29,15 @@ public class NominalReasoner extends DlSatTester {
     /** the level that a test restores: the barrier above the nominal cloud */
     @Original
     private int barrierLevel = 1;
+    /** true if tests can start from the cloud with its choices, which a fallback undoes */
+    @Original
+    private boolean cloudChoicesMade;
+    /** the number of tests that still start from the cloud before its choices, after a fallback */
+    @Original
+    private int testsFromScratch;
+    /** the number of tests from scratch after the next fallback */
+    @Original
+    private int nextTestsFromScratch = 1;
 
     /**
      * @param tbox tbox
@@ -136,7 +145,7 @@ public class NominalReasoner extends DlSatTester {
             // the barrier doesn't introduce branching itself
             nonDetShift = 1;
             options.getLog().print("]");
-        } else if (result && canKeepCloudChoices()) {
+        } else if (result && canKeepCloudChoices() && !isRootMerged()) {
             keepCloudChoices();
         }
         options.getLog().printTemplate(Templates.CONSISTENT_NOMINAL,
@@ -190,8 +199,10 @@ public class NominalReasoner extends DlSatTester {
      * them and make them again, for every individual: with n individuals, realisation took n
      * tests of O(n) each. A test now keeps the choices. If it finds a model, that's a model of
      * the KB with the test concept. If a clash depends on one of the cloud's choices, the
-     * barrier would prevent backtracking to it, so the test is repeated, and all later tests
-     * run, as before: from the cloud's state before its first choice.
+     * barrier would prevent backtracking to it, so the test is repeated, as before, from the
+     * cloud's state before its first choice, and so are a few next tests before the cloud makes
+     * its choices again (see retryOnCloudConflict). The choices aren't kept if the root, which
+     * tests put their concepts on, was merged into another node.
      * Needs backjumping, which tells the levels a clash depends on, and nodes saved at the current
      * level, so that restoring the barrier undoes the test.
      * 
@@ -208,9 +219,12 @@ public class NominalReasoner extends DlSatTester {
         options.getLog().print("InitNominalReasoner[");
         curNode = null;
         int level = getBranchingLevel();
-        createBCBarrier();
+        // a barrier of its own: the shared one may be at level 1 already, keeping the entry that
+        // the cloud's first choice was made for, which making the choices again needs
+        bContext = stack.pushOwnBarrier();
         save();
         barrierLevel = level;
+        cloudChoicesMade = true;
         // the levels up to the barrier are the cloud's
         nonDetShift = level;
         cloudChoiceLevel = level;
@@ -220,21 +234,60 @@ public class NominalReasoner extends DlSatTester {
     @Override
     @Original
     protected boolean retryOnCloudConflict(BooleanSupplier test) {
+        if (cloudChoicesMade && cloudChoiceLevel == 0) {
+            if (testsFromScratch > 0) {
+                testsFromScratch--;
+            } else {
+                makeCloudChoicesAgain();
+            }
+        }
         cloudConflict = false;
         boolean unsat = test.getAsBoolean();
         if (!cloudConflict) {
+            if (cloudChoiceLevel > 0) {
+                nextTestsFromScratch = 1;
+            }
             return unsat;
         }
-        // The clash depends on a choice of the nominal cloud. From now on, tests start from the
-        // cloud's state before its first choice, as without this cache; tests above the barrier
-        // left that state unchanged. Building the cloud again would not give the same state: it
-        // would use the caches made since, and the time a test takes can depend a lot on the
-        // order in which the cloud was built.
+        // The clash depends on a choice of the nominal cloud. The test is repeated from the
+        // cloud's state before its first choice, as without the kept choices; tests above the
+        // barrier left that state unchanged. So are the next tests, 1, 2, 4... up to 1024 of them
+        // after fallbacks in a row, before the cloud makes its choices again.
         cloudConflict = false;
         barrierLevel = 1;
         nonDetShift = 0;
         cloudChoiceLevel = 0;
+        testsFromScratch = nextTestsFromScratch;
+        nextTestsFromScratch = Math.min(2 * nextTestsFromScratch, 1024);
         return test.getAsBoolean();
+    }
+
+    /**
+     * Makes the choices of the nominal cloud again, from its state before the first choice, and
+     * keeps them for the next tests. This doesn't necessarily give the same choices as the first
+     * time: the reasoner uses the caches made since.
+     */
+    @Original
+    private void makeCloudChoicesAgain() {
+        // the barrier at level 1, put there by the test that fell back; it keeps the entry that
+        // the first choice was made for, which runSat processes first
+        prepareReasoner();
+        if (runSat() && !isRootMerged()) {
+            keepCloudChoices();
+        } else {
+            // tests keep starting from before the choices, as without them
+            cloudChoicesMade = false;
+        }
+    }
+
+    /**
+     * @return true if the root, which a test puts its concepts on, was merged into another node:
+     *         the test's concepts would then not depend on the merge, which may be a choice of
+     *         the cloud
+     */
+    @Original
+    private boolean isRootMerged() {
+        return cGraph.getRoot().getId() != 0;
     }
 
     /** create BC for the barrier */
