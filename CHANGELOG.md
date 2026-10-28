@@ -4,7 +4,7 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [5.0.4-eccenca.9] 2026-10-28
 
 ### Added
 
