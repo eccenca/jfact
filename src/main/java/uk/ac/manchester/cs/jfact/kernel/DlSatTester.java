@@ -1840,8 +1840,37 @@ public class DlSatTester implements Serializable {
 
     @PortedFrom(file = "Reasoner.h", name = "applyReflexiveRoles")
     private boolean applyReflexiveRoles(DlCompletionTree node, DepSet dep) {
-        return reflexiveRoles.stream().map(r -> cGraph.addRoleLabel(node, node, false, r, dep))
-            .anyMatch(p -> setupEdge(p, dep, 0));
+        for (Role r : reflexiveRoles) {
+            if (isLoopClash(node, r, dep)) {
+                return true;
+            }
+            if (setupEdge(cGraph.addRoleLabel(node, node, false, r, dep), dep, 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks a new R-loop of a node against disjoint roles, as other edges are: an existing loop
+     * of a role disjoint with R, and for an asymmetric R (disjoint with its inverse) the loop
+     * itself, which is its own reverse.
+     * 
+     * @param node the node of the loop
+     * @param r the role of the loop
+     * @param dep the dependencies of the loop
+     * @return true if the loop clashes
+     */
+    @Original
+    private boolean isLoopClash(DlCompletionTree node, Role r, DepSet dep) {
+        if (!r.isDisjoint()) {
+            return false;
+        }
+        if (r.isDisjoint(r.inverse())) {
+            setClashSet(dep);
+            return true;
+        }
+        return checkDisjointRoleClash(node, node, r, dep);
     }
 
     @PortedFrom(file = "Reasoner.h", name = "checkSatisfiability")
@@ -3535,8 +3564,11 @@ public class DlSatTester implements Serializable {
             .anyMatch(p -> p.getArcEnd().equals(curNode) && p.isNeighbour(r))) {
             return false;
         }
-        // create an R-loop through curNode
         DepSet dep = DepSet.create(curConceptDepSet);
+        if (isLoopClash(curNode, r, dep)) {
+            return true;
+        }
+        // create an R-loop through curNode
         DlCompletionTreeArc pA = cGraph.createLoop(curNode, r, dep);
         return setupEdge(pA, dep, redoForallFuncAtmostIrr());
     }
