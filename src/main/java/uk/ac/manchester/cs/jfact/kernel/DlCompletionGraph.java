@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
+import conformance.Original;
 import conformance.PortedFrom;
 import uk.ac.manchester.cs.chainsaw.FastSet;
 import uk.ac.manchester.cs.chainsaw.FastSetFactory;
@@ -315,6 +316,12 @@ public class DlCompletionGraph implements Serializable {
     @PortedFrom(file = "dlCompletionGraph.h", name = "getRoot")
     public DlCompletionTree getRoot() {
         return nodeBase.get(0).resolvePBlocker();
+    }
+
+    /** @return the root node, even if it is merged into another node */
+    @Original
+    public DlCompletionTree getUnresolvedRoot() {
+        return nodeBase.get(0);
     }
 
     /**
