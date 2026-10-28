@@ -2610,6 +2610,9 @@ public class TBox implements Serializable {
         transformToldCycles();
         transformSingletonHierarchy();
         absorbAxioms();
+        // a role made functional by absorption makes its sub-roles functional too: with
+        // \top [= <= 1 S and R [= S, two R-successors weren't merged
+        objectRoleMaster.roles().filter(ClassifiableEntry::isNotSynonym).forEach(Role::updateTopFunc);
         setToldTop();
         buildDAG();
         fillsClassificationTag();
