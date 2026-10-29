@@ -3218,6 +3218,17 @@ public class TBox implements Serializable {
         return pCache.canMerge(nCache);
     }
 
+    /**
+     * @param p p
+     * @param q q
+     * @return the state of merging the model caches of P and Q: VALID if P and Q aren't disjoint,
+     *         INVALID if they are, otherwise unknown
+     */
+    @Original
+    public ModelCacheState testCachedDisjointness(Concept p, Concept q) {
+        return initCache(p, false).canMerge(initCache(q, false));
+    }
+
     /** init reasoner */
     @PortedFrom(file = "dlTBox.h", name = "initReasoner")
     public void initReasoner() {

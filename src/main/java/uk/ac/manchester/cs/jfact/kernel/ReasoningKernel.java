@@ -1172,6 +1172,30 @@ public class ReasoningKernel implements Serializable {
     }
 
     /**
+     * @param c a named concept
+     * @param d a named concept
+     * @return true iff C is disjoint with D, by merging their model caches where they tell, as
+     *         classification does, or by a test
+     */
+    @Original
+    public boolean isDisjointNamed(ConceptExpression c, ConceptExpression d) {
+        classifyKB();
+        Concept cc = getTBox().getCI(e(c));
+        Concept dc = getTBox().getCI(e(d));
+        if (cc != null && dc != null) {
+            switch (getTBox().testCachedDisjointness(cc, dc)) {
+                case VALID:
+                    return false;
+                case INVALID:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return isDisjoint(c, d);
+    }
+
+    /**
      * @param c C
      * @param d D
      * @return true iff C is equivalent to D
