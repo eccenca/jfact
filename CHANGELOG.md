@@ -4,6 +4,25 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+
+- The values of a property R for an individual i were the instances of the query concept `∃R⁻.{i}`, and classifying the query tested every individual: asking for all property values took time quadratic in the number of individuals, 53 seconds for 800 pizzas linked to their toppings, and didn't finish in 30 minutes for 4,000. They are now read off the model of the individuals that tests start from, where the node of every value is a neighbour of the node of i (for a role with a transitive sub-role, at the end of a path); only the values that depend on a choice of the model are tested. With role chains, or a path through a node the model doesn't expand, the values are still found by the query. 800 pizzas: 0.3 seconds. In 12 of 2,000 random ontologies with many property axioms, values that were missed before are now found, the same as HermiT's.
+- The classes disjoint with a named class C were the subclasses of the query concept `¬C`, whose classification searched through the individuals too: up to 38 seconds for one class on 4,000 pizzas. A class is now tested for being disjoint with C from the top of the taxonomy down, after merging the model caches of the two classes, which decides most pairs without a test: 1.5 seconds for all classes on 4,000 pizzas, 1.0 on a tree of 1,023 classes with 40,000 individuals.
+
+### Fixed
+
+On 2,000 random ontologies with many property axioms, JFact missed inconsistencies, characteristics of properties and property values that HermiT finds; now its property characteristics and property values are the same as this fork of HermiT's in all but 4 (one where Openllet contradicts itself, three where HermiT misses values).
+
+- The loop that an existential self restriction (`ObjectHasSelf`), a reflexive role or a value restriction `∃R.{i}` on the node of i itself adds to a node wasn't checked against disjoint roles: a loop of a role disjoint with another loop's role, or of an asymmetric role, made no clash, so inconsistent ontologies were found consistent (17 of the 2,000).
+- Of two disjoint roles R and S, a sub-role of R wasn't disjoint with a sub-role of S, so a sub-role of an asymmetric role was found neither asymmetric nor irreflexive.
+- Every data role with a range that excludes strings (e.g. `xsd:integer`) was found functional, as functionality was tested with a fresh string value. A data role is now functional if and only if `≥ 2 R` is unsatisfiable. In 5.0.3 already.
+- A transition of a role automaton kept the set of roles it applies to cached without the roles added to it later: with R ⊑ S where R has a transitive sub-role, `∀S.C` wasn't applied along R-edges, and inconsistencies and inferences were missed, e.g. the reflexivity of S for a reflexive R. In 5.0.3 already.
+- A role made functional by absorbing `owl:Thing ⊑ ≤1 S` didn't pass its functionality to its sub-roles, so two successors of a sub-role weren't merged. In 5.0.3 already.
+- Cycles of told subsumers closed by the singleton transformation or by absorption weren't removed, and 12 of 5,000 random ontologies failed with a `StackOverflowError` (5.0.3 failed on some of them with a `NullPointerException`).
+- Deserializing a reasoner failed with a `NullPointerException`: an entry reached again through its entity was put into a hash set before its name, its hash code, was set. In 5.0.3 already.
+
 ## [5.0.4-eccenca.9] 2026-10-28
 
 ### Added
