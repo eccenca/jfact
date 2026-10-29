@@ -30,7 +30,8 @@ public class ArrayQueue implements Serializable {
         int sp;
 
         QueueRestorer(QueueQueue q) {
-            restorerWait = q.wait;
+            // a copy: the queue goes on changing the list
+            restorerWait = new ArrayList<>(q.wait);
             queue = q;
             sp = q.sPointer;
         }
