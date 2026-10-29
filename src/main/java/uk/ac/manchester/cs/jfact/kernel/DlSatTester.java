@@ -39,6 +39,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -2865,6 +2867,24 @@ public class DlSatTester implements Serializable {
             .forEach(p -> addLEForAll(node, p));
     }
 
+    /**
+     * re-apply the generating rules of a node that lost a successor
+     * 
+     * @param node node
+     * @param dep dep-set of the loss, added to the entries
+     */
+    @Original
+    public void repeatGeneratingRules(DlCompletionTree node, DepSet dep) {
+        node.label().getComplexConcepts().stream().filter(p -> p.getConcept() <= 0)
+            .forEach(p -> {
+                DLVertex v = dlHeap.get(p.getConcept());
+                if (v.getType() == LE || v.getType() == FORALL) {
+                    addExistingToDoEntry(node,
+                        new ConceptWDep(p.getConcept(), DepSet.plus(p.getDep(), dep)), "pr");
+                }
+            });
+    }
+
     private void addLEForAll(DlCompletionTree node, ConceptWDep p) {
         DLVertex v = dlHeap.get(p.getConcept());
         if (v.getType() == LE || v.getType() == FORALL) {
@@ -3042,6 +3062,13 @@ public class DlSatTester implements Serializable {
             // get from- and to-arcs using corresponding indexes in Edges
             DlCompletionTreeArc fromArc = bcLE.getFrom();
             DlCompletionTreeArc toArc = bcLE.getTo();
+            // merge a node into its ancestor, not the ancestor into it: merging prunes the
+            // descendants of the node merged, which would include the node it is merged into
+            if (isAncestor(fromArc.getArcEnd(), toArc.getArcEnd())) {
+                DlCompletionTreeArc a = fromArc;
+                fromArc = toArc;
+                toArc = a;
+            }
             DlCompletionTree from = fromArc.getArcEnd();
             DlCompletionTree to = toArc.getArcEnd();
             Reference<DepSet> dep = new Reference<>(DepSet.create());
@@ -3090,6 +3117,35 @@ public class DlSatTester implements Serializable {
                 return true;
             }
         }
+    }
+
+    /**
+     * @param ancestor ancestor
+     * @param node node
+     * @return true if merging ancestor would prune node: node is blockable and reached from
+     *         ancestor by valid successor edges, as purging follows them
+     */
+    private static boolean isAncestor(DlCompletionTree ancestor, DlCompletionTree node) {
+        if (!node.isBlockableNode()) {
+            return false;
+        }
+        Set<DlCompletionTree> seen = new HashSet<>();
+        Deque<DlCompletionTree> todo = new ArrayDeque<>();
+        todo.add(ancestor);
+        while (!todo.isEmpty()) {
+            DlCompletionTree p = todo.poll();
+            for (DlCompletionTreeArc q : p.getNeighbour()) {
+                DlCompletionTree end = q.getArcEnd();
+                if (q.isSuccEdge() && !q.isIBlocked() && end.isBlockableNode() && end != p
+                    && seen.add(end)) {
+                    if (end == node) {
+                        return true;
+                    }
+                    todo.add(end);
+                }
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")

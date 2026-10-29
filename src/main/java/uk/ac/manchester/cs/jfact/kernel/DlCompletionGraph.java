@@ -833,6 +833,15 @@ public class DlCompletionGraph implements Serializable {
         // update successors
         p.getNeighbour().stream().filter(q -> q.isSuccEdge() && !q.isIBlocked())
             .forEach(q -> purgeEdge(q, root, dep));
+        // a pruned node goes with all its edges: an edge from a nominal node, e.g. moved there by
+        // merging a successor of this node into the nominal node, kept the pruned node a neighbour
+        // of the nominal node, and the at-most rule merged it again
+        p.getNeighbour().stream().filter(q -> q.isPredEdge() && !q.isIBlocked()).forEach(q -> {
+            invalidateEdge(q);
+            // the node loses a successor: its existentials may need a new one, because of the
+            // merge
+            pReasoner.repeatGeneratingRules(q.getArcEnd(), dep);
+        });
     }
 
     @PortedFrom(file = "dlCompletionGraph.h", name = "purgeEdge")
