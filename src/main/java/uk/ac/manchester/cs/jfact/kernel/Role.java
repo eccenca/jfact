@@ -708,6 +708,12 @@ public class Role extends ClassifiableEntry {
         }
     }
 
+    /** @return true if a composition of roles (a property chain) is a sub-role of this one */
+    @Original
+    public boolean hasCompositions() {
+        return subCompositions.stream().anyMatch(c -> !c.isEmpty());
+    }
+
     /**
      * add composition to a role
      * 

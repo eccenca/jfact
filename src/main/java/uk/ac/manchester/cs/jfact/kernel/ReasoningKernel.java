@@ -33,9 +33,13 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.IdentityHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,6 +89,7 @@ import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.ConceptExpression;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.DataExpression;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.DataRoleExpression;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.Expression;
+import uk.ac.manchester.cs.jfact.dep.DepSet;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.IndividualExpression;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.NamedEntity;
 import uk.ac.manchester.cs.jfact.kernel.dl.interfaces.ObjectRoleComplexExpression;
@@ -358,6 +363,151 @@ public class ReasoningKernel implements Serializable {
             i.setRelatedCache(r, buildRelatedCache(i, r));
         }
         return i.getRelatedCache(r);
+    }
+
+    /** an individual and the dependencies of the merges that put it into its node of the cloud */
+    @Original
+    private static class IndividualInNode {
+        final Individual individual;
+        final DepSet dep;
+
+        IndividualInNode(Individual individual, DepSet dep) {
+            this.individual = individual;
+            this.dep = dep;
+        }
+    }
+
+    /** the individuals in each node of the model of the nominal cloud */
+    @Original
+    private final Map<DlCompletionTree, List<IndividualInNode>> individualsByCloudNode = new IdentityHashMap<>();
+    /** the nodes that each node of the model of the cloud blocks */
+    @Original
+    private final Map<DlCompletionTree, List<DlCompletionTree>> blockedByCloudNode = new IdentityHashMap<>();
+    /** the generation of the model of the cloud that individualsByCloudNode was read off */
+    @Original
+    private int individualsByCloudNodeGeneration = -1;
+
+    /**
+     * The fillers of a simple role, read off the model of the nominal cloud. Answering with the
+     * instances of {@code \exists R^-.{i}} classified the query concept, which tests every
+     * individual: n individuals took n tests for each role and individual, so asking for all
+     * property values took time quadratic in their number. If R(i, j) holds, every model has it,
+     * so in the model of the cloud the node of j is an R-neighbour of the node of i. Only these
+     * candidates are tested, and those whose edge and merges depend on no choice of the cloud
+     * hold without a test. A role that isn't simple, because of a transitive sub-role, also holds
+     * along paths of edges of its sub-roles: the individuals at the end of such paths are
+     * candidates too, which are tested. A path through a node that the model doesn't expand
+     * (cached) is hidden, as is one along a role chain, so then the fillers are still found by the
+     * query.
+     * 
+     * @return the fillers, or null if they have to be found by the query
+     */
+    @Original
+    @Nullable
+    private List<Individual> relatedFromCloudModel(Individual i, Role r) {
+        NominalReasoner reasoner = getTBox().getNominalReasoner();
+        if (reasoner == null || r.isTop() || ClassifiableEntry.resolveSynonym(i).isFresh()
+            || !r.isSimple() && getTBox().getORM().roles().anyMatch(Role::hasCompositions)) {
+            return null;
+        }
+        int generation = reasoner.restoreCloudModel();
+        if (generation < 0) {
+            return null;
+        }
+        if (generation != individualsByCloudNodeGeneration) {
+            individualsByCloudNode.clear();
+            // a synonym, e.g. of a told same individual, has the node of its representative
+            for (Individual j : getTBox().individuals().toArray(Individual[]::new)) {
+                Individual representative = ClassifiableEntry.resolveSynonym(j);
+                if (representative.isFresh()) {
+                    individualsByCloudNodeGeneration = -1;
+                    individualsByCloudNode.clear();
+                    return null;
+                }
+                DepSet dep = DepSet.create();
+                DlCompletionTree node = representative.getNode().resolvePBlocker(dep);
+                individualsByCloudNode.computeIfAbsent(node, k -> new ArrayList<>()).add(new IndividualInNode(j, dep));
+            }
+            blockedByCloudNode.clear();
+            reasoner.cloudNodes().filter(n -> n.isDBlocked() && n.getBlocker() != null)
+                .forEach(n -> blockedByCloudNode.computeIfAbsent(n.getBlocker(), k -> new ArrayList<>()).add(n));
+            individualsByCloudNodeGeneration = generation;
+        }
+        DepSet fromDep = DepSet.create();
+        DlCompletionTree from = ClassifiableEntry.resolveSynonym(i).getNode().resolvePBlocker(fromDep);
+        Set<Individual> certain = new LinkedHashSet<>();
+        Set<Individual> possible = new LinkedHashSet<>();
+        for (DlCompletionTreeArc arc : from.getNeighbour()) {
+            if (!arc.isNeighbour(r)) {
+                continue;
+            }
+            DepSet toDep = DepSet.create(arc.getDep());
+            toDep.add(fromDep);
+            DlCompletionTree to = arc.getArcEnd().resolvePBlocker(toDep);
+            for (IndividualInNode j : individualsByCloudNode.getOrDefault(to, Collections.emptyList())) {
+                if (toDep.isEmpty() && j.dep.isEmpty()) {
+                    certain.add(j.individual);
+                } else {
+                    possible.add(j.individual);
+                }
+            }
+        }
+        if (!r.isSimple()) {
+            // the nodes reachable along edges of sub-roles, either way; a blocked node stands for its
+            // blocker, so the edges of the blocker are also those of the nodes it blocks
+            Set<DlCompletionTree> reached = Collections.newSetFromMap(new IdentityHashMap<>());
+            List<DlCompletionTree> queue = new ArrayList<>();
+            reached.add(from);
+            queue.add(from);
+            while (!queue.isEmpty()) {
+                DlCompletionTree node = queue.remove(queue.size() - 1);
+                if (node.isCached() && !node.isDBlocked()) {
+                    return null;
+                }
+                for (DlCompletionTree blocked : blockedByCloudNode.getOrDefault(node, Collections.emptyList())) {
+                    if (reached.add(blocked)) {
+                        queue.add(blocked);
+                    }
+                }
+                for (DlCompletionTreeArc arc : node.getNeighbour()) {
+                    if (!arc.isNeighbour(r)) {
+                        continue;
+                    }
+                    DlCompletionTree to = arc.getArcEnd().resolvePBlocker();
+                    for (DlCompletionTree next : to.isDBlocked() ? Arrays.asList(to, to.getBlocker()) : Collections.singletonList(to)) {
+                        if (next != null && reached.add(next)) {
+                            queue.add(next);
+                        }
+                    }
+                }
+            }
+            for (DlCompletionTree node : reached) {
+                for (IndividualInNode j : individualsByCloudNode.getOrDefault(node, Collections.emptyList())) {
+                    if (node != from || from.getNeighbour().stream().anyMatch(arc -> arc.isNeighbour(r))) {
+                        possible.add(j.individual);
+                    }
+                }
+            }
+        }
+        possible.removeAll(certain);
+        List<Individual> result = new ArrayList<>(certain);
+        if (!possible.isEmpty()) {
+            ObjectRoleExpression role = r.getId() > 0 ? getExpressionManager().objectRole(r.getEntity().getEntity())
+                : getExpressionManager().inverse(getExpressionManager().objectRole(r.inverse().getEntity().getEntity()));
+            ObjectRoleExpression inverse = r.getId() > 0 ? getExpressionManager().inverse(role)
+                : getExpressionManager().objectRole(r.inverse().getEntity().getEntity());
+            IndividualExpression subject = getExpressionManager().individual(i.getEntity().getEntity());
+            for (Individual j : possible) {
+                IndividualExpression object = getExpressionManager().individual(j.getEntity().getEntity());
+                // R(i, j) iff j is an instance of \exists R^-.{i}, as the query asked, or i of
+                // \exists R.{j}: the tests are sound, but not always complete for a role that
+                // isn't simple, e.g. i \exists R.{i} where R is the inverse of a transitive role
+                if (isInstance(object, value(inverse, subject)) || isInstance(subject, value(role, object))) {
+                    result.add(j);
+                }
+            }
+        }
+        return result;
     }
 
     // -- internal reasoning methods
@@ -2197,6 +2347,10 @@ public class ReasoningKernel implements Serializable {
         // empty role has no fillers
         if (r.isDataRole() || r.isBottom()) {
             return new ArrayList<>();
+        }
+        List<Individual> fromModel = relatedFromCloudModel(i, r);
+        if (fromModel != null) {
+            return fromModel;
         }
         // now fills the query
         RIActor actor = new RIActor();
