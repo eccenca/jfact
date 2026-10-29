@@ -1016,6 +1016,16 @@ public class Role extends ClassifiableEntry {
         return ancestorRoles.stream().noneMatch(Role::isTopFunc);
     }
 
+    /**
+     * Makes this role functional if one of its ancestors is: again after absorption, which can
+     * make a role functional (a GCI \top [= <= 1 R becomes the domain <= 1 R), after the
+     * functionality of the ancestors was passed to the roles in postProcess.
+     */
+    @Original
+    public void updateTopFunc() {
+        initTopFunc();
+    }
+
     @PortedFrom(file = "tRole.h", name = "initTopFunc")
     private void initTopFunc() {
         if (isRealTopFunc()) {
