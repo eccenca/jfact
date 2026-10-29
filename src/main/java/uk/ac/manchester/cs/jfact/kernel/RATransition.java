@@ -71,7 +71,12 @@ public class RATransition implements Serializable {
      */
     @PortedFrom(file = "RAutomaton.h", name = "addIfNew")
     public void addIfNew(RATransition trans) {
-        trans.label.stream().filter(p -> !applicable(p)).forEach(label::add);
+        // label.add is enough: applicable() would cache the label before the new roles, and the
+        // transition would never apply to them (e.g. to R in the automaton of S for R [= S where
+        // R has a transitive sub-role)
+        if (label.addAll(trans.label)) {
+            cache = null;
+        }
     }
 
     // query the transition
