@@ -22,6 +22,7 @@ On 2,000 random ontologies with many property axioms, JFact missed inconsistenci
 - A role made functional by absorbing `owl:Thing ⊑ ≤1 S` didn't pass its functionality to its sub-roles, so two successors of a sub-role weren't merged. In 5.0.3 already.
 - Cycles of told subsumers closed by the singleton transformation or by absorption weren't removed, and 12 of 5,000 random ontologies failed with a `StackOverflowError` (5.0.3 failed on some of them with a `NullPointerException`).
 - Deserializing a reasoner failed with a `NullPointerException`: an entry reached again through its entity was put into a hash set before its name, its hash code, was set. In 5.0.3 already.
+- When an entry for a nominal node was put before older entries in the to-do list, the restorer saved for backtracking kept the list itself instead of a copy, so backtracking left the entry in the list and dropped an older one. The reasoner then went on with an entry of a branch it had left, whose clashes depended on branching levels that no longer existed, and restored the wrong saved states: on an ontology reduced from a random one (an at-most restriction on nominal nodes with inverse roles), the search grew until the memory ran out (5.0.3 failed there earlier with a `ConcurrentModificationException`). In 5.0.3 already.
 
 ## [5.0.4-eccenca.9] 2026-10-28
 
