@@ -59,6 +59,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Deque;
+import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -378,6 +383,7 @@ public class JFactReasoner
     public synchronized void flush() {
         // Process the changes
         if (!rawChanges.isEmpty()) {
+            classChildren = null;
             Set<OWLAxiom> added = new HashSet<>();
             Set<OWLAxiom> removed = new HashSet<>();
             Set<OWLAxiom> reasonerAxioms = new HashSet<>(axioms);
@@ -658,10 +664,103 @@ public class JFactReasoner
     @Override
     public synchronized NodeSet<OWLClass> getDisjointClasses(OWLClassExpression ce) {
         declareFresh(ce);
+        if (!ce.isAnonymous() && !ce.isOWLThing() && !ce.isOWLNothing() && isSatisfiable(ce)) {
+            return disjointClassesByTests(ce.asOWLClass());
+        }
         ConceptExpression p = tr.pointer(ce);
         Stream<Collection<ConceptExpression>> stream =
             kernel.getDisjointConcepts(p, classActor()).getElements().stream();
         return tr.getClassExpressionTranslator().nodeSet(stream);
+    }
+
+    /**
+     * The classes disjoint with a named class C, found by testing whether C and D are disjoint for
+     * the classes D from the top of the taxonomy down: the descendants of a disjoint class are
+     * disjoint too, and C's ancestors and descendants are not. Classifying the complement of C as a
+     * query concept, as for complex classes, searched through the individuals in the taxonomy
+     * too, with tests on the model of the nominal cloud: with many individuals linked by
+     * properties (4,000 pizzas linked to their toppings) up to 38 seconds for a class.
+     *
+     * @param c the class
+     * @return the classes disjoint with C, with the unsatisfiable ones
+     */
+    /** the direct subclass nodes of each class, read once for disjointClassesByTests */
+    @Original
+    @Nullable
+    private Map<OWLClass, List<Node<OWLClass>>> classChildren = null;
+
+    @Original
+    private List<Node<OWLClass>> classChildren(OWLClass c) {
+        if (classChildren == null) {
+            classChildren = new HashMap<>();
+        }
+        return classChildren.computeIfAbsent(c, x -> getSubClasses(x, true).nodes()
+            .filter(n -> !n.isBottomNode()).collect(Collectors.toList()));
+    }
+
+    @Original
+    private Set<OWLClass> classDescendants(OWLClass c) {
+        Set<OWLClass> result = new HashSet<>();
+        Deque<OWLClass> toVisit = new ArrayDeque<>();
+        toVisit.add(c);
+        while (!toVisit.isEmpty()) {
+            for (Node<OWLClass> child : classChildren(toVisit.poll())) {
+                if (result.addAll(child.getEntities())) {
+                    toVisit.add(child.getRepresentativeElement());
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The classes disjoint with a named class C, found by testing whether C and D are disjoint for
+     * the classes D from the top of the taxonomy down: the descendants of a disjoint class are
+     * disjoint too, and C's ancestors and descendants are not. Classifying the complement of C as a
+     * query concept, as for complex classes, searched through the individuals in the taxonomy
+     * too, with tests on the model of the nominal cloud: with many individuals linked by
+     * properties (4,000 pizzas linked to their toppings) up to 38 seconds for a class. The model
+     * caches of C and D, merged as for classification, decide most pairs without a test.
+     *
+     * @param c the class
+     * @return the classes disjoint with C, with the unsatisfiable ones
+     */
+    @Original
+    private NodeSet<OWLClass> disjointClassesByTests(OWLClass c) {
+        Set<OWLClass> descendants = classDescendants(c);
+        getEquivalentClasses(c).entities().forEach(descendants::add);
+        Set<OWLClass> ancestors = new HashSet<>();
+        getSuperClasses(c, false).entities().forEach(ancestors::add);
+        ConceptExpression cExpression = tr.pointer(c);
+        Set<OWLClass> disjointClasses = new HashSet<>();
+        Set<OWLClass> visited = new HashSet<>();
+        Deque<Node<OWLClass>> toTest = new ArrayDeque<>(classChildren(df.getOWLThing()));
+        while (!toTest.isEmpty()) {
+            Node<OWLClass> node = toTest.poll();
+            OWLClass representative = node.getRepresentativeElement();
+            if (!visited.add(representative) || descendants.contains(representative)) {
+                // a descendant of C (or C), as are its descendants
+                continue;
+            }
+            if (!ancestors.contains(representative)
+                && kernel.isDisjointNamed(cExpression, tr.pointer(representative))) {
+                disjointClasses.addAll(node.getEntities());
+                disjointClasses.addAll(classDescendants(representative));
+            } else {
+                toTest.addAll(classChildren(representative));
+            }
+        }
+        Set<Node<OWLClass>> result = new LinkedHashSet<>();
+        Set<OWLClass> added = new HashSet<>();
+        for (OWLClass d : disjointClasses) {
+            if (added.add(d)) {
+                Node<OWLClass> node = getEquivalentClasses(d);
+                node.entities().forEach(added::add);
+                result.add(node);
+            }
+        }
+        result.add(getBottomClassNode());
+        return new OWLClassNodeSet(result);
     }
 
     // object properties
