@@ -2616,7 +2616,13 @@ public class TBox implements Serializable {
         initToldSubsumers();
         transformToldCycles();
         transformSingletonHierarchy();
+        // making individuals and concepts synonyms of individuals can close a cycle of told
+        // subsumers (e.g. i4 [= C4 [= C6 [= C3, with C3 and i2 synonyms of i4 and i2 : C4), which
+        // calculateTSDepth followed until the stack overflowed;
+        transformToldCycles();
         absorbAxioms();
+        // so can absorption, with the auxiliary concepts it makes (e.g. C [= aux [= D [= C)
+        transformToldCycles();
         // a role made functional by absorption makes its sub-roles functional too: with
         // \top [= <= 1 S and R [= S, two R-successors weren't merged
         objectRoleMaster.roles().filter(ClassifiableEntry::isNotSynonym).forEach(Role::updateTopFunc);
@@ -3226,6 +3232,17 @@ public class TBox implements Serializable {
         ModelCacheInterface pCache = initCache(p, /* sub= */false);
         ModelCacheInterface nCache = initCache(q, /* sub= */true);
         return pCache.canMerge(nCache);
+    }
+
+    /**
+     * @param p p
+     * @param q q
+     * @return the state of merging the model caches of P and Q: VALID if P and Q aren't disjoint,
+     *         INVALID if they are, otherwise unknown
+     */
+    @Original
+    public ModelCacheState testCachedDisjointness(Concept p, Concept q) {
+        return initCache(p, false).canMerge(initCache(q, false));
     }
 
     /** init reasoner */
