@@ -1840,8 +1840,37 @@ public class DlSatTester implements Serializable {
 
     @PortedFrom(file = "Reasoner.h", name = "applyReflexiveRoles")
     private boolean applyReflexiveRoles(DlCompletionTree node, DepSet dep) {
-        return reflexiveRoles.stream().map(r -> cGraph.addRoleLabel(node, node, false, r, dep))
-            .anyMatch(p -> setupEdge(p, dep, 0));
+        for (Role r : reflexiveRoles) {
+            if (isLoopClash(node, r, dep)) {
+                return true;
+            }
+            if (setupEdge(cGraph.addRoleLabel(node, node, false, r, dep), dep, 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks a new R-loop of a node against disjoint roles, as other edges are: an existing loop
+     * of a role disjoint with R, and for an asymmetric R (disjoint with its inverse) the loop
+     * itself, which is its own reverse.
+     * 
+     * @param node the node of the loop
+     * @param r the role of the loop
+     * @param dep the dependencies of the loop
+     * @return true if the loop clashes
+     */
+    @Original
+    private boolean isLoopClash(DlCompletionTree node, Role r, DepSet dep) {
+        if (!r.isDisjoint()) {
+            return false;
+        }
+        if (r.isDisjoint(r.inverse())) {
+            setClashSet(dep);
+            return true;
+        }
+        return checkDisjointRoleClash(node, node, r, dep);
     }
 
     @PortedFrom(file = "Reasoner.h", name = "checkSatisfiability")
@@ -2737,8 +2766,10 @@ public class DlSatTester implements Serializable {
         assert nom.getNode() != null;
         // if node for NOM was purged due to merge -- find proper one
         DlCompletionTree realNode = nom.getNode().resolvePBlocker(dep);
-        // check if merging will lead to clash because of disjoint roles
-        if (r.isDisjoint() && checkDisjointRoleClash(curNode, realNode, r, dep)) {
+        // check if merging will lead to clash because of disjoint roles; an edge to the node
+        // itself (e.g. {i} \exists R.{i}, or after merges) is a loop
+        if (realNode == curNode ? isLoopClash(curNode, r, dep)
+            : r.isDisjoint() && checkDisjointRoleClash(curNode, realNode, r, dep)) {
             return true;
         }
         // here we are sure that there is a nominal connected to a root node
@@ -3535,8 +3566,11 @@ public class DlSatTester implements Serializable {
             .anyMatch(p -> p.getArcEnd().equals(curNode) && p.isNeighbour(r))) {
             return false;
         }
-        // create an R-loop through curNode
         DepSet dep = DepSet.create(curConceptDepSet);
+        if (isLoopClash(curNode, r, dep)) {
+            return true;
+        }
+        // create an R-loop through curNode
         DlCompletionTreeArc pA = cGraph.createLoop(curNode, r, dep);
         return setupEdge(pA, dep, redoForallFuncAtmostIrr());
     }
