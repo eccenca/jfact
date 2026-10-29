@@ -633,6 +633,17 @@ public class Role extends ClassifiableEntry {
             disjointRoles.add(p);
             p.disjointRoles.add(this);
         });
+        // the sub-roles of this role are disjoint with R and its sub-roles too: e.g. with R [= T
+        // and T asymmetric (disjoint with T^-), R was not disjoint with R^-, so neither asymmetric
+        // nor irreflexive
+        descendantRoles.forEach(d -> {
+            d.disjointRoles.add(r);
+            r.disjointRoles.add(d);
+            r.descendantRoles.forEach(p -> {
+                d.disjointRoles.add(p);
+                p.disjointRoles.add(d);
+            });
+        });
     }
 
     /** check (and correct) case whether R != S for R [= S */
