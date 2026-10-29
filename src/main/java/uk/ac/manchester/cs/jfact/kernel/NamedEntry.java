@@ -2,6 +2,9 @@ package uk.ac.manchester.cs.jfact.kernel;
 
 import static uk.ac.manchester.cs.jfact.helpers.Assertions.verifyNotNull;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
 import javax.annotation.Nullable;
@@ -24,7 +27,8 @@ public abstract class NamedEntry implements HasIRI, Serializable {
 
     /** name of the entry */
     @PortedFrom(file = "tNamedEntry.h", name = "extName")
-    protected final IRI extName;
+    // not final: read first, in readObject
+    protected IRI extName;
     /** entry identifier */
     @PortedFrom(file = "tNamedEntry.h", name = "extId")
     protected int extId;
@@ -164,4 +168,25 @@ public abstract class NamedEntry implements HasIRI, Serializable {
     /** @return index */
     @PortedFrom(file = "taxNamEntry.h", name = "getIndex")
     public abstract int getIndex();
+
+    // The name is written and set first: the default serialization reads all fields before setting
+    // any, and an entry reached again through its entity was put into a hash set while its name, the
+    // hash code, was still null
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        out.writeObject(extName);
+        out.writeInt(extId);
+        out.writeBoolean(system);
+        out.writeBoolean(top);
+        out.writeBoolean(bottom);
+        out.writeObject(entity);
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        extName = (IRI) in.readObject();
+        extId = in.readInt();
+        system = in.readBoolean();
+        top = in.readBoolean();
+        bottom = in.readBoolean();
+        entity = (NamedEntity) in.readObject();
+    }
 }
