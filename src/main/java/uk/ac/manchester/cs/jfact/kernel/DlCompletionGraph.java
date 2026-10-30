@@ -39,6 +39,12 @@ public class DlCompletionGraph implements Serializable {
     /** allocator for edges */
     @PortedFrom(file = "dlCompletionGraph.h", name = "CTEdgeHeap")
     private final List<DlCompletionTreeArc> ctEdgeHeap = new ArrayList<>();
+    /**
+     * the ids (indexes) of the nodes that were d-blocked since the graph was cleared: a superset of
+     * the d-blocked nodes, also after backtracking, which restores only blocks that were set
+     */
+    @Original
+    private final BitSet dBlockedNodes = new BitSet();
     /** heap itself */
     @PortedFrom(file = "dlCompletionGraph.h", name = "NodeBase")
     private final List<DlCompletionTree> nodeBase;
@@ -200,6 +206,7 @@ public class DlCompletionGraph implements Serializable {
      */
     @PortedFrom(file = "dlCompletionGraph.h", name = "setNodeDBlocked")
     private void setNodeDBlocked(DlCompletionTree node, DlCompletionTree blocker) {
+        dBlockedNodes.set(node.getId());
         saveRareCond(node.setDBlocked(blocker));
         propagateIBlockedStatus(node, node);
     }
@@ -466,6 +473,7 @@ public class DlCompletionGraph implements Serializable {
         rareStack.clear();
         stack.clear();
         savedNodes.clear();
+        dBlockedNodes.clear();
         initRoot();
     }
 
@@ -832,8 +840,9 @@ public class DlCompletionGraph implements Serializable {
         saveRareCond(p.setPBlocked(root, dep));
         // a node blocked by a node that is merged or pruned is no longer blocked by it: with anywhere
         // blocking, the blocker isn't an ancestor, and the node stayed blocked, its existentials
-        // never expanded
-        for (int i = 0; i < endUsed; i++) {
+        // never expanded. Only the nodes that were ever d-blocked are looked at: with 20,000 pizzas
+        // linked to their toppings, looking at all nodes made classification take 124 seconds
+        for (int i = dBlockedNodes.nextSetBit(0); i >= 0 && i < endUsed; i = dBlockedNodes.nextSetBit(i + 1)) {
             DlCompletionTree q = nodeBase.get(i);
             if (q != p && q.isDBlocked() && q.getBlocker() == p) {
                 detectBlockedStatus(q);
