@@ -36,7 +36,7 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
   Merges of nominal nodes in at-most restrictions have the same effect: their clashes depend on
   nearly every choice, so JFact tries every combination of merges. One random test ontology (33
   axioms) and a variant of it with 19 axioms don't finish in 30 minutes; HermiT finds them
-  inconsistent within 20 seconds. Before pruned nodes stopped counting as successors (unreleased),
+  inconsistent within 20 seconds. Before pruned nodes stopped counting as successors (5.0.4-eccenca.10),
   JFact found the variant consistent within seconds, and ran out of memory on the other one.
 
 ## License
