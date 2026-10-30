@@ -4,7 +4,11 @@ Changes of this fork of [JFact](https://github.com/owlcs/jfact), relative to its
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [5.0.4-eccenca.11] 2026-10-30
+
+### Fixed
+
+- Since 5.0.4-eccenca.10, merging or pruning a node checks the nodes it blocks again, and looked for them among all nodes of the graph, which took time quadratic in the number of nodes with many merges: with 20,000 pizzas linked to their toppings, classification took 124 seconds instead of 7.6. Only the nodes that were blocked since the graph was cleared are looked at now.
 
 ## [5.0.4-eccenca.10] 2026-10-30
 
