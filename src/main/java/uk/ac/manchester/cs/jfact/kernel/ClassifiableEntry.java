@@ -226,15 +226,15 @@ public class ClassifiableEntry extends NamedEntry {
         // FaCT++ has
         // pSynonym = syn;
         // canonicaliseSynonym();
-        // check there are no cycles
+        // check there are no cycles: if the synonyms of SYN lead back to this entry (or SYN is this
+        // entry), both are the same already; the check before missed that, made an entry its own
+        // synonym, and resolving it overflowed the stack
         Set<ClassifiableEntry> set = new HashSet<>();
-        set.add(this);
         ClassifiableEntry runner = syn;
-        while (runner.isSynonym() && set.add(runner.pSynonym)) {
+        while (runner != this && set.add(runner) && runner.isSynonym()) {
             runner = runner.pSynonym;
         }
-        if (!set.contains(runner.pSynonym)) {
-            // then adding this synonym would cause a loop
+        if (runner != this) {
             pSynonym = syn;
             canonicaliseSynonym();
         }
