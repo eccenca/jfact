@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [5.0.4-eccenca.10] 2026-10-30
 
+This release made classification with many merges much slower (20,000 pizzas linked to their toppings: 124 seconds instead of 7.6); use 5.0.4-eccenca.11, which fixes it.
+
 ### Changed
 
 - The values of a property R for an individual i were the instances of the query concept `∃R⁻.{i}`, and classifying the query tested every individual: asking for all property values took time quadratic in the number of individuals, 53 seconds for 800 pizzas linked to their toppings, and didn't finish in 30 minutes for 4,000. They are now read off the model of the individuals that tests start from, where the node of every value is a neighbour of the node of i (for a role with a transitive sub-role, at the end of a path); only the values that depend on a choice of the model are tested. With role chains, or a path through a node the model doesn't expand, the values are still found by the query. 800 pizzas: 0.3 seconds. In 12 of 2,000 random ontologies with many property axioms, values that were missed before are now found, the same as HermiT's.
