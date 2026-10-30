@@ -830,6 +830,15 @@ public class DlCompletionGraph implements Serializable {
             return;
         }
         saveRareCond(p.setPBlocked(root, dep));
+        // a node blocked by a node that is merged or pruned is no longer blocked by it: with anywhere
+        // blocking, the blocker isn't an ancestor, and the node stayed blocked, its existentials
+        // never expanded
+        for (int i = 0; i < endUsed; i++) {
+            DlCompletionTree q = nodeBase.get(i);
+            if (q != p && q.isDBlocked() && q.getBlocker() == p) {
+                detectBlockedStatus(q);
+            }
+        }
         // update successors
         p.getNeighbour().stream().filter(q -> q.isSuccEdge() && !q.isIBlocked())
             .forEach(q -> purgeEdge(q, root, dep));
