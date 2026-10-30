@@ -38,6 +38,10 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
   axioms) and a variant of it with 19 axioms don't finish in 30 minutes; HermiT finds them
   inconsistent within 20 seconds. Before pruned nodes stopped counting as successors (5.0.4-eccenca.10),
   JFact found the variant consistent within seconds, and ran out of memory on the other one.
+  For the same reason, classification doesn't finish in 5 minutes on four other ones of 3,000
+  random test ontologies, where HermiT takes 3 to 10 seconds: e.g. with `C2 = {i9} and (p max 2)`,
+  `C2 = r max 2`, `C8 SubClassOf r some C6` and `C8 = C5 or (p only (r min 1))`, every node with at
+  most two r-successors is i9, and JFact tries merging nodes into i9 for one node after another.
 
 ## License
 
