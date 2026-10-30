@@ -1323,24 +1323,39 @@ public class DlSatTester implements Serializable {
         prepareReasoner();
         // use general method to init node...
         DepSet dummy = DepSet.create();
-        if (initNewNode(cGraph.getRoot(), dummy, BP_TOP)) {
-            return noteCloudConflict();
+        DlCompletionTree root = cGraph.getRoot();
+        // with nominals, the nodes stand for individuals: as blockable nodes, merging one of them
+        // into a nominal node (e.g. for a domain {i}) pruned the others, and as no existential made
+        // them, nothing made them again, so that the test lost the edges it is about
+        int level = hasNominals() ? 1 : DlCompletionTree.BLOCKABLE_LEVEL;
+        root.setNominalLevel(level);
+        try {
+            if (initNewNode(root, dummy, BP_TOP)) {
+                return noteCloudConflict();
+            }
+            // ... add edges with R and S...
+            curNode = root;
+            DlCompletionTreeArc edgeR = this.createOneNeighbour(r, dummy, level);
+            DlCompletionTreeArc edgeS = this.createOneNeighbour(s, dummy, level);
+            // init new nodes/edges. With nominals, the root has the concepts of the nominal cloud
+            // already, which are not processed again: their restrictions are applied along the
+            // new edges
+            int flags = hasNominals() ? redoForallFuncAtmostIrr() : 0;
+            if (initNewNode(edgeR.getArcEnd(), dummy, BP_TOP)
+                || initNewNode(edgeS.getArcEnd(), dummy, BP_TOP) || setupEdge(edgeR, dummy, flags)
+                || setupEdge(edgeS, dummy, flags)
+                || merge(edgeS.getArcEnd(), edgeR.getArcEnd(), dummy)) {
+                return noteCloudConflict();
+            }
+            // 2 roles are disjoint if current setting is unsatisfiable
+            curNode = null;
+            return !this.runSat();
+        } finally {
+            // the root is the root of the tests that follow
+            root.setNominalLevel(DlCompletionTree.BLOCKABLE_LEVEL);
         }
-        // ... add edges with R and S...
-        curNode = cGraph.getRoot();
-        DlCompletionTreeArc edgeR = this.createOneNeighbour(r, dummy);
-        DlCompletionTreeArc edgeS = this.createOneNeighbour(s, dummy);
-        // init new nodes/edges. No need to apply restrictions, as no reasoning
-        // have been done yet.
-        if (initNewNode(edgeR.getArcEnd(), dummy, BP_TOP)
-            || initNewNode(edgeS.getArcEnd(), dummy, BP_TOP) || setupEdge(edgeR, dummy, 0)
-            || setupEdge(edgeS, dummy, 0) || merge(edgeS.getArcEnd(), edgeR.getArcEnd(), dummy)) {
-            return noteCloudConflict();
-        }
-        // 2 roles are disjoint if current setting is unsatisfiable
-        curNode = null;
-        return !this.runSat();
     }
+
 
     /**
      * @param r R
