@@ -246,7 +246,17 @@ public class ReasoningKernel implements Serializable {
      */
     @PortedFrom(file = "Kernel.h", name = "checkQueryCache")
     private boolean checkQueryCache(ConceptExpression query) {
-        return ignoreExprCache ? !ignoreExprCache : query.equals(cachedQuery);
+        return ignoreExprCache ? !ignoreExprCache : query.equals(cachedQuery) && isCachedConceptInDAG();
+    }
+
+    /**
+     * @return true if the cached concept is still in the DAG: a query concept is removed from it
+     *         when another query is made or the taxonomy is created, and an answer for a query
+     *         with the same expression read the cache of whatever was at index 0 instead
+     */
+    @Original
+    private boolean isCachedConceptInDAG() {
+        return cachedConcept != null && cachedConcept.getpName() != 0;
     }
 
     /**
@@ -257,7 +267,7 @@ public class ReasoningKernel implements Serializable {
      */
     @PortedFrom(file = "Kernel.h", name = "checkQueryCache")
     private boolean checkQueryCache(DLTree query) {
-        return equalTrees(cachedQueryTree, query);
+        return equalTrees(cachedQueryTree, query) && isCachedConceptInDAG();
     }
 
     /** @return status of the KB */
