@@ -3428,6 +3428,21 @@ public class TBox implements Serializable {
         }
         // set up GALEN-like flag; based on r/n^{3/2}, add r/n^2<1
         isLikeGALEN = bRatio > sqBSize * 20 && bRatio < bSize;
+        // the features of the domains and ranges of all roles: the tests of role characteristics
+        // (disjointness, asymmetry, irreflexivity...) make edges of the roles directly, and a
+        // domain or range of a role that no concept refers to wasn't relevant. With the domain
+        // {i}, the test missed the nominal and ran without the nominal cloud
+        curFeature = kbFeatures;
+        Stream.concat(getORM().roles(), getDRM().roles()).forEach(r -> {
+            if (r.getBPDomain() != BP_INVALID) {
+                setRelevant(r.getBPDomain());
+            }
+            if (r.getBPRange() != BP_INVALID) {
+                setRelevant(r.getBPRange());
+            }
+        });
+        clearRelevanceInfo();
+        curFeature = null;
         // switch off sorted reasoning iff top role appears
         if (kbFeatures.hasTopRole()) {
             config.setUseSortedReasoning(false);
