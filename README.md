@@ -44,8 +44,6 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
   rule for it merges the first node into its own successor, which prunes the node it merges into,
   so the loop of `p` that makes the clash is lost. Stated as facts, `p(a, b)` and `p(b, a)` are
   found inconsistent.
-- On one small random test ontology, JFact entails `r(i, i)` and that `i` is an instance of
-  `r some {i}`, but not that `i` is an instance of `inverse(r) some {i}`, which means the same.
 - On one random test ontology, JFact fails with a `StackOverflowError`, where HermiT gives a result.
 
 ## License
