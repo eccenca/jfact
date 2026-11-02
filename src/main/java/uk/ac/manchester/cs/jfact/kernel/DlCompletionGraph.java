@@ -718,6 +718,20 @@ public class DlCompletionGraph implements Serializable {
         }
     }
 
+    /**
+     * make two nodes different, until backtracking undoes it
+     * 
+     * @param p p
+     * @param q q
+     * @param dep dep-set of the inequality
+     */
+    @Original
+    public void setDifferent(DlCompletionTree p, DlCompletionTree q, DepSet dep) {
+        ++irLevel;
+        saveRareCond(p.addIR(irLevel, dep));
+        saveRareCond(q.addIR(irLevel, dep));
+    }
+
     /** init IR */
     @PortedFrom(file = "dlCompletionGraph.h", name = "initIR")
     public void initIR() {

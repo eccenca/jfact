@@ -232,12 +232,22 @@ public class DlSatTester implements Serializable {
         private int mergeCandIndex;
         /** vector of edges to be merged */
         private List<I> edges = new ArrayList<>();
+        /** the nodes of the merge tried last, null if none is pending */
+        @Nullable
+        DlCompletionTree lastFrom;
+        @Nullable
+        DlCompletionTree lastTo;
+        /** pairs of nodes whose merge failed on this level, two entries per pair */
+        final List<DlCompletionTree> failedMerges = new ArrayList<>();
 
         /** init tag and indeces */
         @Override
         public void init() {
             branchIndex = 0;
             mergeCandIndex = 0;
+            lastFrom = null;
+            lastTo = null;
+            failedMerges.clear();
         }
 
         public List<I> swap(List<I> values) {
@@ -3068,6 +3078,9 @@ public class DlSatTester implements Serializable {
                 return false;
             }
             BCLE<DlCompletionTreeArc> bcLE = (BCLE<DlCompletionTreeArc>) bContext;
+            if (bcLE.lastFrom != null) {
+                setFailedMergesDifferent(bcLE);
+            }
             if (bcLE.noMoreLEOptions()) {
                 // set global clashset to cumulative
                 // one from previous branch failures
@@ -3117,6 +3130,8 @@ public class DlSatTester implements Serializable {
                 assert !isFirstBranchCall();
                 continue;
             }
+            bcLE.lastFrom = from;
+            bcLE.lastTo = to;
             save();
             // add depset from current level and FROM arc and to current dep.set
             DepSet curDep = DepSet.create(getCurDepSet());
@@ -3131,6 +3146,29 @@ public class DlSatTester implements Serializable {
             if (c != BP_TOP && commonTacticBodyChoose(r, c)) {
                 return true;
             }
+        }
+    }
+
+    /**
+     * We are back after the merge tried last failed. Its nodes are different for as long as the
+     * reasons of the failure hold, so they are made different, and so are the nodes of the merges
+     * that failed before on this level (backtracking undid that). Otherwise the next options, and
+     * the at-most rule applied again after them, merge the same nodes again: with k neighbours,
+     * every order of the merges was tried, not only every partition of the neighbours.
+     * 
+     * @param bcLE branching context of the at-most rule
+     */
+    @Original
+    private void setFailedMergesDifferent(BCLE<?> bcLE) {
+        bcLE.failedMerges.add(bcLE.lastFrom);
+        bcLE.failedMerges.add(bcLE.lastTo);
+        bcLE.lastFrom = null;
+        bcLE.lastTo = null;
+        // the failures depend on what the clashes did, except the choice of this level
+        DepSet dep = DepSet.create(getBranchDep());
+        dep.restrict(getCurLevel());
+        for (int i = 0; i < bcLE.failedMerges.size(); i += 2) {
+            cGraph.setDifferent(bcLE.failedMerges.get(i), bcLE.failedMerges.get(i + 1), dep);
         }
     }
 
