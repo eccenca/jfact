@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Merging a node into another one added the dependencies of the merge to every concept of the node merged into, although they held there without it (FaCT++ has the same code, with "TODO!! check whether this is really necessary"). When many nodes were merged into the node of an individual, every concept of it depended on every merge, so did every clash there, and backjumping went back over none of them: JFact tried every combination of merges. The concepts of the node merged into now keep their dependencies; a concept that the merged node brings in depends on the merge. On 3,000 random ontologies with nominals, three that didn't finish in 20 seconds now take 0.02 to 10 seconds, the ones that finished take 24 instead of 65 seconds in all, and one with 11 axioms (formerly 12 seconds for one satisfiability test, 229,000 backtracks) now takes less than a second. The results are the same as this fork of HermiT's on all of them where both finish, and on 2,000 random ontologies with many property axioms, where it also fixes a property characteristic missed before and three ontologies that failed or didn't finish. In 5.0.3 already.
+- The model cache of a test whose root was merged into another node by a choice (e.g. into a nominal for `C = {i4, i5, i8}`) took the label of that node as deterministic, as the dependencies of the merge were kept for nominal nodes only: `C` was found equivalent to `{i8}`, and `i4` and `i5` weren't instances of `C`. This only showed up with the fix above, which no longer adds the dependencies of the merge to the label.
+
 ## [5.0.4-eccenca.11] 2026-10-30
 
 ### Fixed
