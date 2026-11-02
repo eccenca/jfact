@@ -1338,7 +1338,10 @@ public class DlSatTester implements Serializable {
         // into a nominal node (e.g. for a domain {i}) pruned the others, and as no existential made
         // them, nothing made them again, so that the test lost the edges it is about
         int level = hasNominals() ? 1 : DlCompletionTree.BLOCKABLE_LEVEL;
-        root.setNominalLevel(level);
+        // the root can be merged into the node of an individual already, e.g. with every element
+        // equal to an individual: that node keeps its level afterwards
+        int rootLevel = root.getNominalLevel();
+        root.setNominalLevel(Math.min(level, rootLevel));
         try {
             if (initNewNode(root, dummy, BP_TOP)) {
                 return noteCloudConflict();
@@ -1362,7 +1365,7 @@ public class DlSatTester implements Serializable {
             return !this.runSat();
         } finally {
             // the root is the root of the tests that follow
-            root.setNominalLevel(DlCompletionTree.BLOCKABLE_LEVEL);
+            root.setNominalLevel(rootLevel);
         }
     }
 
@@ -2578,7 +2581,11 @@ public class DlSatTester implements Serializable {
         Role role = arcSample.getRole();
         switch (v.getType()) {
             case IRR:
-                return REDOIRR.match(flags) && this.checkIrreflexivity(arcSample, vR, dep);
+                // the clash depends on the irreflexivity too, e.g. on the choice that merged a node
+                // with it into the node of an individual with a loop (FaCT++ leaves it out): with
+                // an empty clash set, not C was found unsatisfiable, and Thing a subclass of C
+                return REDOIRR.match(flags)
+                    && this.checkIrreflexivity(arcSample, vR, DepSet.plus(dep, p.getDep()));
             case FORALL:
                 if (!REDOFORALL.match(flags) || vR.isTop()) {
                     return false;
