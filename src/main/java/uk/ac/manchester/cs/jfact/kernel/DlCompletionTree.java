@@ -1158,6 +1158,22 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
     }
 
     /**
+     * add an entry to the IR of the node, to be undone on backtracking
+     * 
+     * @param level IR level shared with the nodes this one is different from
+     * @param ds dep-set of the inequality
+     * @return restorer
+     */
+    @Original
+    public Restorer addIR(int level, DepSet ds) {
+        Restorer ret = new IRRestorer();
+        ConceptWDep conceptWDep = new ConceptWDep(level, ds);
+        inequalityRelation.add(conceptWDep);
+        inequalityRelationHelper.put(level, conceptWDep);
+        return ret;
+    }
+
+    /**
      * update IR of the current node with IR from NODE and additional clash-set;
      * 
      * @param node completion tree
