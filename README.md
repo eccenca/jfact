@@ -25,15 +25,14 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
 
 ## Known issues
 
-- Some searches with at-most restrictions on nominal nodes are still too large. Two ontologies
-  reduced from a random test ontology (33 and 19 axioms) don't finish (JFact 5.0.4-eccenca.11: not
-  in 30 minutes, now: not in 2 minutes); HermiT finds them inconsistent within 20 seconds. On one
-  of 3,000 random test ontologies (`p SubPropertyOf q`, `q InverseOf p`, so `p` is symmetric, and
-  `C12 = (q max 2) or (p value i0)`), classifying the individuals doesn't finish in 20 seconds,
-  where HermiT takes 29 milliseconds: the at-most rule tries merges of the nodes of individuals,
-  whose clashes depend on few choices, but between the same 5 to 6 branching points again and
-  again. On another one, classification takes 10 seconds in one order of the axioms and more than
-  20 in two others.
+- The search can take very long with general concept inclusions that can't be absorbed, together
+  with merges into the nodes of individuals. On one of 3,000 random test ontologies, classification
+  takes 3.5 seconds in one order of the axioms and doesn't finish in 5 minutes in two others, where
+  HermiT takes 0.2 seconds. Reduced to 17 axioms: `C0 = q only C2` with `C0 SubClassOf C3` makes
+  every node either have a q-successor that isn't C2 or be C3; `C3 = p only {i4, i11, i8}` merges
+  the p-successors of every C3 node into one of three individuals; and `i7` has at most two
+  q-neighbours. The clashes depend on 20 to 25 of about 60 choices, as the dependencies add up
+  along the chains of merges, so backjumping skips few of them.
 
 ## License
 
