@@ -25,14 +25,11 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
 
 ## Known issues
 
-- The search can take very long with general concept inclusions that can't be absorbed, together
-  with merges into the nodes of individuals. On one of 3,000 random test ontologies, classification
-  takes 3.5 seconds in one order of the axioms and doesn't finish in 5 minutes in two others, where
-  HermiT takes 0.2 seconds. Reduced to 17 axioms: `C0 = q only C2` with `C0 SubClassOf C3` makes
-  every node either have a q-successor that isn't C2 or be C3; `C3 = p only {i4, i11, i8}` merges
-  the p-successors of every C3 node into one of three individuals; and `i7` has at most two
-  q-neighbours. The clashes depend on 20 to 25 of about 60 choices, as the dependencies add up
-  along the chains of merges, so backjumping skips few of them.
+- On 3 of 2,000 random test ontologies with many property axioms, some queries fail with an
+  exception, where HermiT answers them: the characteristics of the properties
+  (`IndexOutOfBoundsException`, two ontologies), the disjoint classes and the property values
+  (`NoSuchElementException`, one and two ontologies). Not investigated yet. (The other 121 of
+  these ontologies that fail are rejected as not regular, as by HermiT.)
 
 ## License
 
