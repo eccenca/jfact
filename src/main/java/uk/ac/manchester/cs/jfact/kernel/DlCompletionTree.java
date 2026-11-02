@@ -642,9 +642,9 @@ public class DlCompletionTree implements Comparable<DlCompletionTree>, Serializa
     public Restorer setPBlocked(@Nullable DlCompletionTree blocker, DepSet dep) {
         Restorer ret = new UnBlock(this);
         setBlocker(blocker);
-        if (isNominalNode()) {
-            pDep = DepSet.create(dep);
-        }
+        // kept for every node, not only for nominal ones: the model cache of a test whose root is
+        // merged into a nominal by a choice must not take the nominal's label as deterministic
+        pDep = DepSet.create(dep);
         pBlocked = true;
         dBlocked = false;
         options.getLog().printTemplate(Templates.LOG_NODE_BLOCKED, getBlockingStatusName(),
