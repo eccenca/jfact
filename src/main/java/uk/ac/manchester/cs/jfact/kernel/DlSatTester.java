@@ -2578,7 +2578,11 @@ public class DlSatTester implements Serializable {
         Role role = arcSample.getRole();
         switch (v.getType()) {
             case IRR:
-                return REDOIRR.match(flags) && this.checkIrreflexivity(arcSample, vR, dep);
+                // the clash depends on the irreflexivity too, e.g. on the choice that merged a node
+                // with it into the node of an individual with a loop (FaCT++ leaves it out): with
+                // an empty clash set, not C was found unsatisfiable, and Thing a subclass of C
+                return REDOIRR.match(flags)
+                    && this.checkIrreflexivity(arcSample, vR, DepSet.plus(dep, p.getDep()));
             case FORALL:
                 if (!REDOFORALL.match(flags) || vR.isTop()) {
                     return false;
