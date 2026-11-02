@@ -3414,16 +3414,12 @@ public class DlSatTester implements Serializable {
 
     @PortedFrom(file = "Reasoner.h", name = "mergeLabels")
     private boolean mergeLabels(CGLabel from, DlCompletionTree to, DepSet dep) {
-        // due to merging, all the concepts in the TO label
-        // should be updated to the new dep-set DEP
-        // TODO!! check whether this is really necessary
-        if (!dep.isEmpty()) {
-            cGraph.saveRareCond(to.label().getLabel(false).updateDepSet(dep));
-            cGraph.saveRareCond(to.label().getLabel(true).updateDepSet(dep));
-        }
-        // if the concept is already exists in the node label --
-        // we still need to update it with a new dep-set (due to merging)
-        // note that DEP is already there
+        // A concept in the label of TO keeps its dep-set: it was there before the merge and holds
+        // without it. FaCT++ added DEP to all of them, and the dep-set of FROM to the ones FROM has
+        // too ("TODO!! check whether this is really necessary"): when many nodes were merged into
+        // one, e.g. individuals into a nominal, every concept of it depended on every merge, so did
+        // every clash there, and backjumping tried all combinations of merges. A concept FROM brings
+        // in depends on the merge.
         return from.getSimpleConcepts().stream()
             .anyMatch(p -> checkIndexAndSaveOrAddEntry(p, false, to, dep))
             || from.getComplexConcepts().stream()
@@ -3435,11 +3431,7 @@ public class DlSatTester implements Serializable {
         int bp = p.getConcept();
         stats.getnLookups().inc();
         int index = to.label().getLabel(dt).index(bp);
-        if (index > -1) {
-            if (!p.getDep().isEmpty()) {
-                cGraph.saveRareCond(to.label().getLabel(dt).updateDepSet(index, p.getDep()));
-            }
-        } else {
+        if (index < 0) {
             if (insertToDoEntry(to, bp, DepSet.plus(dep, p.getDep()), dlHeap.get(bp).getType(),
                 "M")) {
                 return true;
