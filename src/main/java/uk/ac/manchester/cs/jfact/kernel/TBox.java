@@ -2398,6 +2398,11 @@ public class TBox implements Serializable {
             d = resolveSynonym(rightCI);
         }
         boolean isNamedRHS = d != null && !d.isTop() && !d.isBottom();
+        // C = {i} for C defined by a complex concept already: {i} becomes the definition
+        if (isNamedLHS && isNamedRHS && (preferNominalDefinition(c, d, right)
+            || preferNominalDefinition(d, c, left))) {
+            return;
+        }
         // try to make a definition C = RHS for C with no definition
         if (isNamedLHS && addNonprimitiveDefinition(c, d, right)) {
             return;
@@ -2417,6 +2422,35 @@ public class TBox implements Serializable {
         // fail to make a concept definition; separate the definition
         this.addSubsumeAxiom(left.copy(), right.copy());
         this.addSubsumeAxiom(right, left);
+    }
+
+    /**
+     * Makes C = {i} the definition of C instead of C = D, which turns into D [= C and C [= D.
+     * Which one became the definition depended on the order of the axioms. With C = D, C [= {i}
+     * is a GCI of D, which can only be absorbed into disjunctions (e.g. into the ranges of the
+     * roles in D), so a test of C and not {i} could search for minutes; with C = {i}, C is a
+     * synonym of i, and D [= C and C [= D are absorbed as for any nominal.
+     * 
+     * @param c named concept, maybe defined
+     * @param nominal the other side of the equivalence
+     * @param nominalTree the tree of the other side
+     * @return true if the definition was made
+     */
+    @Original
+    private boolean preferNominalDefinition(Concept c, Concept nominal, DLTree nominalTree) {
+        if (!nominal.isSingleton() || c.isSingleton() || c.isPrimitive() || c.isSynonym()) {
+            return false;
+        }
+        DLTree old = c.getDescription();
+        if (old == null || old.isCN()) {
+            return false;
+        }
+        c.removeDescription();
+        c.setPrimitive(true);
+        makeNonPrimitive(c, nominalTree.copy());
+        this.addSubsumeAxiom(getTree(c), old.copy());
+        this.addSubsumeAxiom(old, getTree(c));
+        return true;
     }
 
     /**
