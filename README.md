@@ -25,11 +25,10 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
 
 ## Known issues
 
-- On 3 of 2,000 random test ontologies with many property axioms, some queries fail with an
-  exception, where HermiT answers them: the characteristics of the properties
-  (`IndexOutOfBoundsException`, two ontologies), the disjoint classes and the property values
-  (`NoSuchElementException`, one and two ontologies). Not investigated yet. (The other 121 of
-  these ontologies that fail are rejected as not regular, as by HermiT.)
+None known. On the random test ontologies (3,000 with nominals, in three orders of the axioms, and
+2,000 with many property axioms), JFact gives the same results as this fork of HermiT wherever both
+finish, and finishes on all of them within 20 seconds, apart from the property axioms that aren't
+regular, which both reject.
 
 ## License
 
