@@ -26,9 +26,9 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
 ## Known issues
 
 None known. On the random test ontologies (3,000 with nominals, in three orders of the axioms, and
-2,000 with many property axioms), JFact gives the same results as this fork of HermiT wherever both
-finish, and finishes on all of them within 20 seconds, apart from the property axioms that aren't
-regular, which both reject.
+2,000 with many property axioms), JFact gives the same results as this fork of HermiT, and finishes on
+all of them within 20 seconds, as HermiT does since 1.4.6.519-eccenca.13, apart from those whose
+property axioms aren't regular, which each of them rejects by its own check.
 
 ## License
 
