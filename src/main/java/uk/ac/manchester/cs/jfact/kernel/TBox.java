@@ -2887,28 +2887,30 @@ public class TBox implements Serializable {
      *         non-primitive concepts
      */
     @Original
-    private boolean isDefinitionallyCyclic(Concept c, DLTree tree, Set<Concept> processed) {
-        if (tree.isName()) {
-            Concept d = (Concept) tree.elem().getNE();
-            if (c.equals(d)) {
-                return true;
+    private static boolean isDefinitionallyCyclic(Concept c, DLTree tree, Set<Concept> processed) {
+        // with an explicit stack: chains of definitions can be longer than the call stack is deep
+        Deque<DLTree> stack = new ArrayDeque<>();
+        stack.push(tree);
+        while (!stack.isEmpty()) {
+            DLTree t = stack.pop();
+            if (t.isName()) {
+                Concept d = (Concept) t.elem().getNE();
+                if (c.equals(d)) {
+                    return true;
+                }
+                DLTree description = d.getDescription();
+                if (!d.isPrimitive() && description != null && processed.add(d)) {
+                    stack.push(description);
+                }
+            } else if (t.token() == FORALL || t.token() == LE) {
+                // restrictions: the role is on the left, the concept on the right
+                stack.push(t.getRight());
+            } else if (t.token() != DATAEXPR && t.token() != DNAME) {
+                // data ranges don't refer to concepts
+                t.getChildren().forEach(stack::push);
             }
-            DLTree description = d.getDescription();
-            if (d.isPrimitive() || description == null || !processed.add(d)) {
-                return false;
-            }
-            return isDefinitionallyCyclic(c, description, processed);
         }
-        // restrictions: the role is on the left, the concept on the right
-        if (tree.token() == FORALL || tree.token() == LE) {
-            return isDefinitionallyCyclic(c, tree.getRight(), processed);
-        }
-        // data ranges don't refer to concepts
-        if (tree.token() == DATAEXPR || tree.token() == DNAME) {
-            return false;
-        }
-        return tree.getChildren().stream()
-            .anyMatch(child -> isDefinitionallyCyclic(c, child, processed));
+        return false;
     }
 
     /**
