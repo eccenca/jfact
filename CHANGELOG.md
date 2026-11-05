@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+Found with the ORE 2015 classification track (315 ontologies), where JFact gave 5 hierarchies different from HermiT's, Konclude's and Openllet's; now all 5 are the same. On 3,000 random ontologies with nominals (in three orders of the axioms) and 2,000 with many property axioms, the results are still the same as HermiT's wherever both finish.
+
+- A clash between a datatype and the negation of its supertype was reported with the dependencies of the wrong occurrences when the two types came in the other order, which depends on hash codes: the clash then depended on nothing, and the choose-rule of an at-most restriction on a data property, which first tries the negated filler on a value, didn't go on to the filler. An individual with at most one value and the value `"false"` was inconsistent (`"true"` was not), and a class with exactly one integer value and the value 3 was unsatisfiable. The clash now depends on the occurrences that cause it. In 5.0.3 already for strings; for numbers since 5.0.4-eccenca.2, which made literals of the datatypes derived from `owl:real` hash by value.
+- A class and an individual with the same IRI (punning) were the same entry, so the individual got the DAG vertex of the class, and a defined class lost its told superclass when that superclass was also used as an individual: `A ≡ ∃r.B ⊔ ∃r.C`, `A ⊑ D` and an individual `D` put A directly under `owl:Thing`. In 5.0.3 already.
+- A literal with a language tag, which OWLAPI types as `rdf:langString`, became an `rdfs:Literal` without its tag: `"M"@de` and `"M"@en` were the same value, and `"M"@de` was accepted as an `xsd:string`. It is now an `rdf:PlainLiteral` that keeps its tag (case insensitive), and is not in `xsd:string` or a datatype derived from it. Plain literals and strings were also compared with every `@` removed, so that `"Mde"` was equal to `"M"@de`. In 5.0.3 already.
+
 ## [5.0.4-eccenca.12] 2026-11-02
 
 ### Fixed
