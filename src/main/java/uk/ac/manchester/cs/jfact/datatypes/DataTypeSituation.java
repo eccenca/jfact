@@ -142,7 +142,7 @@ public class DataTypeSituation<R extends Comparable<R>> implements Serializable 
             || other.type.equals(DatatypeFactory.LITERAL) && other.emptyConstraints()) {
             return true;
         }
-        if (incompatible(other)) {
+        if (incompatible(other) || onlyTaggedValuesFor(other) || other.onlyTaggedValuesFor(this)) {
             return false;
         }
         if (this.emptyConstraints() && other.emptyConstraints()) {
@@ -175,6 +175,17 @@ public class DataTypeSituation<R extends Comparable<R>> implements Serializable 
 
     protected boolean incompatible(DataTypeSituation<?> other) {
         return !this.type.isCompatible(other.type);
+    }
+
+    /**
+     * @param other other
+     * @return true if every value of this enumeration has a language tag and other is xsd:string
+     *         or derived from it, which has no such values (rdf:PlainLiteral is compatible with
+     *         xsd:string as its supertype)
+     */
+    private boolean onlyTaggedValuesFor(DataTypeSituation<?> other) {
+        return !literals.isEmpty() && other.type.isSubType(DatatypeFactory.STRING)
+            && literals.stream().allMatch(LiteralImpl::hasLanguageTag);
     }
 
     private boolean compareLiterals(DataTypeSituation<?> other, List<Literal<?>> allLiterals,

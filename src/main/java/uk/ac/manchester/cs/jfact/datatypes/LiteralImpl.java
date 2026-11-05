@@ -81,7 +81,7 @@ class LiteralImpl<T extends Comparable<T>> implements Literal<T>, Serializable {
         if (obj instanceof Literal) {
             Literal<?> other = (Literal<?>) obj;
             if (plainLiterals(other)) {
-                return this.value.replace("@", "").equals(other.value().replace("@", ""));
+                return plainValue(this).equals(plainValue(other));
             }
             BigDecimal real = realValue(this);
             BigDecimal otherReal = realValue(other);
@@ -96,16 +96,38 @@ class LiteralImpl<T extends Comparable<T>> implements Literal<T>, Serializable {
     }
 
     protected boolean plainLiterals(Literal<?> other) {
-        return type.equals(DatatypeFactory.PLAINLITERAL)
-            || type.equals(DatatypeFactory.STRING)
-                && other.getDatatypeExpression().equals(DatatypeFactory.PLAINLITERAL)
-            || other.getDatatypeExpression().equals(DatatypeFactory.STRING);
+        return isPlain(type) && isPlain(other.getDatatypeExpression());
+    }
+
+    private static boolean isPlain(Datatype<?> t) {
+        return t.equals(DatatypeFactory.PLAINLITERAL) || t.equals(DatatypeFactory.STRING);
+    }
+
+    /**
+     * @param l an rdf:PlainLiteral or xsd:string literal
+     * @return its value as rdf:PlainLiteral writes it, "text@tag", with an empty tag for a string
+     *         without one; the text itself may contain '@', so it is not removed
+     */
+    private static String plainValue(Literal<?> l) {
+        String v = l.value();
+        return l.getDatatypeExpression().equals(DatatypeFactory.PLAINLITERAL) && v.indexOf('@') >= 0
+            ? v : v + '@';
+    }
+
+    /**
+     * @param l literal
+     * @return true if l is an rdf:PlainLiteral with a language tag; xsd:string and the datatypes
+     *         derived from it have no such values
+     */
+    static boolean hasLanguageTag(Literal<?> l) {
+        return l.getDatatypeExpression().equals(DatatypeFactory.PLAINLITERAL)
+            && !plainValue(l).endsWith("@");
     }
 
     @Override
     public int hashCode() {
-        if (type.equals(DatatypeFactory.PLAINLITERAL) || type.equals(DatatypeFactory.STRING)) {
-            return DatatypeFactory.PLAINLITERAL.hashCode() + this.value.replace("@", "").hashCode();
+        if (isPlain(type)) {
+            return DatatypeFactory.PLAINLITERAL.hashCode() + plainValue(this).hashCode();
         }
         BigDecimal real = realValue(this);
         if (real != null) {

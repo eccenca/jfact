@@ -6,6 +6,7 @@ import static org.semanticweb.owlapi.util.OWLAPIStreamUtils.asList;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -156,8 +157,12 @@ public class TranslationMachinery implements Serializable {
 
     protected synchronized Literal<?> pointer(OWLLiteral literal) {
         String value = literal.getLiteral();
-        if (literal.isRDFPlainLiteral()) {
-            value = value + '@' + literal.getLang();
+        if (literal.hasLang()) {
+            // OWLAPI types a literal with a language tag as rdf:langString, which has no
+            // datatype here: it is an rdf:PlainLiteral, whose value keeps the tag (tags are
+            // case insensitive)
+            return DatatypeFactory.PLAINLITERAL
+                .buildLiteral(value + '@' + literal.getLang().toLowerCase(Locale.ROOT));
         }
         IRI string = literal.getDatatype().getIRI();
         Datatype<?> knownDatatype = datatypefactory.getKnownDatatype(string);
