@@ -13,7 +13,9 @@ import static uk.ac.manchester.cs.jfact.helpers.Helper.isValid;
 import static uk.ac.manchester.cs.jfact.helpers.Helper.resize;
 
 import java.io.Serializable;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -457,17 +459,61 @@ public class DLDag implements Serializable {
         recompute();
     }
 
+    /**
+     * gather the statistics of V and of everything it refers to, depth first; with an explicit
+     * stack, as the DAG is as deep as the longest chain of definitions
+     *
+     * @param v vertex
+     * @param pos polarity
+     */
     @PortedFrom(file = "dlDag.h", name = "computeVertexStat")
-    @SuppressWarnings("incomplete-switch")
-    private void computeVertexStat(DLVertex v, boolean pos, int depth) {
+    private void computeVertexStat(DLVertex v, boolean pos) {
+        Deque<StatFrame> stack = new ArrayDeque<>();
+        if (enterVertexStat(v, pos)) {
+            stack.push(new StatFrame(v, pos, statChildren(v, pos)));
+        }
+        while (!stack.isEmpty()) {
+            StatFrame f = stack.peek();
+            if (f.next < f.children.length) {
+                int index = f.children[f.next++];
+                DLVertex vertex = get(index);
+                boolean pos2 = index > 0;
+                if (!vertex.isProcessed(pos2) && enterVertexStat(vertex, pos2)) {
+                    stack.push(new StatFrame(vertex, pos2, statChildren(vertex, pos2)));
+                }
+            } else {
+                stack.pop();
+                f.v.setProcessed(f.pos);
+                // here all the necessary statistics is gathered -- use it in the init
+                updateVertexStat(f.v, f.pos);
+            }
+        }
+    }
+
+    /**
+     * @param v vertex
+     * @param pos polarity
+     * @return false if V was visited already: it is in a cycle
+     */
+    @Original
+    private static boolean enterVertexStat(DLVertex v, boolean pos) {
         // in case of cycle: mark concept as such
         if (v.isVisited(pos)) {
             v.setInCycle(pos);
-            return;
+            return false;
         }
         v.setVisited(pos);
-        // ensure that the statistic is gather for all sub-concepts of the
-        // expression
+        return true;
+    }
+
+    /**
+     * @param v vertex
+     * @param pos polarity
+     * @return the bipointers of the sub-concepts of V whose statistics V needs
+     */
+    @Original
+    @SuppressWarnings("incomplete-switch")
+    private static int[] statChildren(DLVertex v, boolean pos) {
         switch (v.getType()) {
             case COLLECTION:// if pos then behaves like and
                 if (!pos) {
@@ -476,15 +522,12 @@ public class DLDag implements Serializable {
                 // fallthrough
                 // $FALL-THROUGH$
             case AND:// check all the conjuncts
-                for (int q : v.begin()) {
-                    int index = createBiPointer(q, pos);
-                    DLVertex vertex = get(index);
-                    boolean pos2 = index > 0;
-                    if (!vertex.isProcessed(pos2)) {
-                        computeVertexStat(vertex, pos2, depth + 1);
-                    }
+                int[] conjuncts = v.begin();
+                int[] children = new int[conjuncts.length];
+                for (int i = 0; i < conjuncts.length; i++) {
+                    children[i] = createBiPointer(conjuncts[i], pos);
                 }
-                break;
+                return children;
             case PROJ:
                 if (!pos) {
                     break;
@@ -498,19 +541,26 @@ public class DLDag implements Serializable {
             case FORALL:
             case CHOOSE:
             case LE:// check a single referenced concept
-                int index = createBiPointer(v.getConceptIndex(), pos);
-                DLVertex vertex = get(index);
-                boolean pos2 = index > 0;
-                if (!vertex.isProcessed(pos2)) {
-                    computeVertexStat(vertex, pos2, depth + 1);
-                }
-                break;
+                return new int[] {createBiPointer(v.getConceptIndex(), pos)};
             default:// nothing to do
                 break;
         }
-        v.setProcessed(pos);
-        // here all the necessary statistics is gathered -- use it in the init
-        updateVertexStat(v, pos);
+        return new int[0];
+    }
+
+    /** a vertex whose statistics are being gathered, and the next of its sub-concepts to visit */
+    @Original
+    private static class StatFrame {
+        final DLVertex v;
+        final boolean pos;
+        final int[] children;
+        int next = 0;
+
+        StatFrame(DLVertex v, boolean pos, int[] children) {
+            this.v = v;
+            this.pos = pos;
+            this.children = children;
+        }
     }
 
     @PortedFrom(file = "dlDag.h", name = "updateVertexStat")
@@ -575,25 +625,33 @@ public class DLDag implements Serializable {
      */
     @PortedFrom(file = "dlDag.h", name = "computeVertexFreq")
     private void computeVertexFreq(int p) {
-        DLVertex v = get(p);
-        boolean pos = p > 0;
-        if (v.isVisited(pos)) {
-            // avoid cycles
-            return;
-        }
-        // increment frequence of current vertex
-        v.incFreqValue(pos);
-        v.setVisited(pos);
-        if (v.getType().omitStat(pos)) {
-            // negation of primitive concept-like
-            return;
-        }
-        // increment frequence of all subvertex
-        if (isValid(v.getConceptIndex())) {
-            computeVertexFreq(v.getConceptIndex(), pos);
-        } else {
-            for (int q : v.begin()) {
-                computeVertexFreq(q, pos);
+        // with an explicit stack, as the DAG is as deep as the longest chain of definitions;
+        // every vertex reachable from P is counted once, in whatever order
+        Deque<Integer> stack = new ArrayDeque<>();
+        stack.push(Integer.valueOf(p));
+        while (!stack.isEmpty()) {
+            int q = stack.pop().intValue();
+            DLVertex v = get(q);
+            boolean pos = q > 0;
+            if (v.isVisited(pos)) {
+                // avoid cycles
+                continue;
+            }
+            // increment frequence of current vertex
+            v.incFreqValue(pos);
+            v.setVisited(pos);
+            if (v.getType().omitStat(pos)) {
+                // negation of primitive concept-like
+                continue;
+            }
+            // increment frequence of all subvertex, the first one first
+            if (isValid(v.getConceptIndex())) {
+                stack.push(Integer.valueOf(createBiPointer(v.getConceptIndex(), pos)));
+            } else {
+                int[] children = v.begin();
+                for (int i = children.length - 1; i >= 0; i--) {
+                    stack.push(Integer.valueOf(createBiPointer(children[i], pos)));
+                }
             }
         }
     }
@@ -616,17 +674,6 @@ public class DLDag implements Serializable {
         v.updateStatValues(w, same, pos);
     }
 
-    /**
-     * helper for the recursion
-     * 
-     * @param p p
-     * @param pos pos
-     */
-    @PortedFrom(file = "dlDag.h", name = "computeVertexFreq")
-    private void computeVertexFreq(int p, boolean pos) {
-        computeVertexFreq(createBiPointer(p, pos));
-    }
-
     /** stats collection */
     @PortedFrom(file = "dlDag.h", name = "gatherStatistic")
     public void gatherStatistic() {
@@ -636,7 +683,7 @@ public class DLDag implements Serializable {
             DLVertex v = get(index);
             boolean pos = index > 0;
             if (!v.isProcessed(pos)) {
-                computeVertexStat(v, pos, 0);
+                computeVertexStat(v, pos);
             }
         }
         // if necessary -- gather frequency
