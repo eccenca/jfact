@@ -70,7 +70,9 @@ public abstract class NamedEntry implements HasIRI, Serializable {
         if (this == obj) {
             return true;
         }
-        if (obj instanceof NamedEntry) {
+        // a class and an individual (or a role) may have the same IRI (punning), but are
+        // different entries
+        if (obj.getClass() == getClass()) {
             NamedEntry e = (NamedEntry) obj;
             return extName.equals(e.extName) && extId == e.extId;
         }
