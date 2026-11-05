@@ -338,6 +338,18 @@ public class DataTypeSituation<R extends Comparable<R>> implements Serializable 
         this.nType = t;
     }
 
+    /**
+     * @return the dep-sets of everything known about this type: its positive and negative
+     *         occurrences and its constraints
+     */
+    public DepSet getAllDeps() {
+        DepSet dep = DepSet.plus(DepSet.plus(pType, nType), accDep);
+        for (DepInterval<R> d : constraints) {
+            dep = DepSet.plus(dep, d.locDep);
+        }
+        return dep;
+    }
+
     /** @return pType */
     public DepSet getPType() {
         return this.pType;

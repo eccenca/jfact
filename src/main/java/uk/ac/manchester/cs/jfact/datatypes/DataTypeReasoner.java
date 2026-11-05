@@ -252,7 +252,10 @@ public final class DataTypeReasoner implements Serializable {
                 boolean n2 = b.hasNType();
                 boolean aSubtypeB = a.isSubType(b);
                 boolean bSubtypeA = b.isSubType(a);
-                if (findClash(p1, n2, p2, n1, aSubtypeB, bSubtypeA, aPType, bNType)) {
+                // the clash depends on the positive type of the subtype and the negative type of
+                // the supertype, whichever of the two is a: the order of the types is arbitrary
+                if (findClash(aSubtypeB, p1, n2, aPType, bNType)
+                    || findClash(bSubtypeA, p2, n1, b.getPType(), a.getNType())) {
                     return true;
                 }
                 // what if the supertype is an enum?
@@ -260,12 +263,14 @@ public final class DataTypeReasoner implements Serializable {
                 // the subtype
                 boolean notBCompatibleA = !b.checkCompatibleValue(a);
                 boolean notACompatibleB = !a.checkCompatibleValue(b);
-                if (aSubtypeB && findClash(aSubtypeB, aPType, bNType, notBCompatibleA)
-                    || bSubtypeA && findClash(bSubtypeA, aPType, bNType, notACompatibleB)) {
+                // which values are acceptable depends on everything known about both types
+                DepSet abDep = DepSet.plus(a.getAllDeps(), b.getAllDeps());
+                if (aSubtypeB && findClash(aSubtypeB, abDep, notBCompatibleA)
+                    || bSubtypeA && findClash(bSubtypeA, abDep, notACompatibleB)) {
                     return true;
                 }
-                if (findClash(p1, p2, a.getType(), b.getType(), aPType, b.getPType(),
-                    notBCompatibleA, notACompatibleB)) {
+                if (findClash(p1, p2, a.getType(), b.getType(), abDep, notBCompatibleA,
+                    notACompatibleB)) {
                     return true;
                 }
             }
@@ -273,8 +278,8 @@ public final class DataTypeReasoner implements Serializable {
         return false;
     }
 
-    private boolean findClash(boolean p1, boolean p2, Datatype<?> t1, Datatype<?> t2, DepSet pType1,
-        DepSet pType2, boolean not12, boolean not21) {
+    private boolean findClash(boolean p1, boolean p2, Datatype<?> t1, Datatype<?> t2, DepSet dep,
+        boolean not12, boolean not21) {
         // they're disjoint: they can't be both positive (but can be
         // both negative)
         if (p1 && p2) {
@@ -282,7 +287,7 @@ public final class DataTypeReasoner implements Serializable {
             // value spaces, e.g., nonneginteger, and nonposinteger
             // and value = 0
             if (not12 || not21) {
-                reportClash(pType1, pType2, DT_TT);
+                reportClash(dep, DT_TT);
                 return true;
             } else {
                 // in this case, disjoint datatypes which have some
@@ -299,7 +304,7 @@ public final class DataTypeReasoner implements Serializable {
                     DatatypeEnumeration<BigInteger> enumeration =
                         new DatatypeEnumeration<>(DatatypeFactory.INTEGER,
                             Collections.singletonList(DatatypeFactory.INTEGER.buildLiteral("0")));
-                    this.dataExpression(true, enumeration, DepSet.plus(pType1, pType2));
+                    this.dataExpression(true, enumeration, dep);
                     return checkClash();
                 }
             }
@@ -308,19 +313,16 @@ public final class DataTypeReasoner implements Serializable {
     }
 
     /**
-     * @param p1 p1
-     * @param n2 n2
-     * @param p2 p2
-     * @param n1 n1
-     * @param t1subTypet2 t1subTypet2
-     * @param t2subTypet1 t2subTypet1
-     * @param pType1 pType1
-     * @param nType2 nType2
+     * @param subType true if the first type is a subtype of the second
+     * @param p1 true if the first type is positive
+     * @param n2 true if the second type is negative
+     * @param pType1 dep-set of the first type's positive occurrence
+     * @param nType2 dep-set of the second type's negative occurrence
      * @return true if clash
      */
-    private boolean findClash(boolean p1, boolean n2, boolean p2, boolean n1, boolean t1subTypet2,
-        boolean t2subTypet1, DepSet pType1, DepSet nType2) {
-        if (t1subTypet2 && p1 && n2 || t2subTypet1 && p2 && n1) {
+    private boolean findClash(boolean subType, boolean p1, boolean n2, @Nullable DepSet pType1,
+        @Nullable DepSet nType2) {
+        if (subType && p1 && n2) {
             // cannot be NOT supertype AND subtype
             reportClash(pType1, nType2, DT_TT);
             return true;
@@ -330,16 +332,15 @@ public final class DataTypeReasoner implements Serializable {
 
     /**
      * @param t2subTypet1 t2subTypet1
-     * @param pType1 pType1
-     * @param nType2 nType2
+     * @param dep dep-set of both types
      * @param not12 not12
      * @return true if clash happens
      */
-    private boolean findClash(boolean t2subTypet1, DepSet pType1, DepSet nType2, boolean not12) {
+    private boolean findClash(boolean t2subTypet1, DepSet dep, boolean not12) {
         // check that values in the supertype are acceptable for
         // the subtype
         if (t2subTypet1 && not12) {
-            reportClash(pType1, nType2, DT_TT);
+            reportClash(dep, DT_TT);
             return true;
         }
         return false;
