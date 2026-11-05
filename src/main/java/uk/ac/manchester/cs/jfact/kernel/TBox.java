@@ -40,8 +40,10 @@ import static uk.ac.manchester.cs.jfact.kernel.Token.OR;
 import static uk.ac.manchester.cs.jfact.kernel.Token.SELF;
 
 import java.io.Serializable;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -218,6 +220,21 @@ public class TBox implements Serializable {
     /** number of concepts and individuals; used to set index for modelCache */
     @PortedFrom(file = "dlTBox.h", name = "nC")
     protected int nC = 0;
+    /**
+     * how many descriptions may be translated inside one another (each inside the one that refers
+     * to its concept): about 20 stack frames each. Translating them inside one another went as
+     * deep as the longest chain of definitions and overflowed the stack on large ontologies; the
+     * order in which they are translated decides the layout of the DAG, which the search
+     * heuristics depend on, so below this depth it is kept.
+     */
+    @Original
+    private static final int MAX_NESTED_DESCRIPTIONS = 64;
+    /** number of descriptions being translated inside one another */
+    @Original
+    private int nestedDescriptions = 0;
+    /** vertices of concepts whose descriptions were nested too deeply, still to be translated */
+    @Original
+    private final Deque<DLVertex> pendingDescriptions = new ArrayDeque<>();
     /** number of all distinct roles; used to set index for modelCache */
     @PortedFrom(file = "dlTBox.h", name = "nR")
     protected AtomicInteger nR = new AtomicInteger(0);
@@ -1270,16 +1287,52 @@ public class TBox implements Serializable {
         DLVertex ver = new DLVertex(tag, dlHeap);
         ver.setConcept(pConcept);
         pConcept.setpName(dlHeap.directAdd(ver, false));
-        int desc = BP_TOP;
-        // translate body of a concept
-        if (pConcept.getDescription() != null) {
-            // complex concept
-            desc = tree2dag(pConcept.getDescription());
-        } else {
+        if (pConcept.isSynonym()) {
+            // the description is the name of the concept that the synonym resolves to: that
+            // concept needs its vertex now, as the synonym's id is that vertex
+            setBody(ver, tree2dag(pConcept.getDescription()));
+        } else if (pConcept.getDescription() == null) {
             // only primivive concepts here
             assert pConcept.isPrimitive();
+            setBody(ver, BP_TOP);
+        } else if (nestedDescriptions < MAX_NESTED_DESCRIPTIONS) {
+            // complex concept
+            setBody(ver, translateNested(pConcept.getDescription()));
+        } else {
+            // nested too deeply: the rest of the DAG needs only the vertex of the concept, so
+            // its body is translated after the outermost description
+            pendingDescriptions.push(ver);
         }
-        // update concept's entry
+        if (nestedDescriptions == 0) {
+            while (!pendingDescriptions.isEmpty()) {
+                DLVertex v = pendingDescriptions.pop();
+                setBody(v, translateNested(((Concept) v.getConcept()).getDescription()));
+            }
+        }
+    }
+
+    /**
+     * @param description description of a concept
+     * @return its translation, counted as nested in the ones being translated
+     */
+    @Original
+    private int translateNested(DLTree description) {
+        nestedDescriptions++;
+        try {
+            return tree2dag(description);
+        } finally {
+            nestedDescriptions--;
+        }
+    }
+
+    /**
+     * update a concept's entry and its vertex with the translation of its description
+     *
+     * @param ver the concept's vertex
+     * @param desc DAG index of its body
+     */
+    private void setBody(DLVertex ver, int desc) {
+        Concept pConcept = (Concept) ver.getConcept();
         pConcept.setpBody(desc);
         ver.setChild(desc);
         if (!pConcept.isSynonym() && pConcept.getIndex() == 0) {
