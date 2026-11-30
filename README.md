@@ -25,15 +25,10 @@ The test suite passes. To build without running the tests, use `mvn package -Dsk
 
 ## Known issues
 
-- An incomplete classification with a transitive property in a property chain. In the property test
-  ontology `p22_0802` (reference corpus, `properties/ontologies`), every individual has an `r`-`r` path:
-  through `C4 SubClassOf r some (r some C4)` if it is a `C4`, through `C4 EquivalentTo r only C4` if it
-  isn't. With `r o r SubPropertyOf t` and `ObjectPropertyDomain(t C2)`, every individual is a `C2`, and
-  so `C2` and `C4` are equivalent to `owl:Thing`. HermiT finds this; JFact (since at least
-  5.0.4-eccenca.12) and Openllet 2.6.5 keep them below `owl:Thing`.
+None known.
 
 On the random test ontologies (3,000 with nominals, in three orders of the axioms, and 2,000 with many
-property axioms), JFact otherwise gives the same results as this fork of HermiT, and finishes on all of
+property axioms), JFact gives the same results as this fork of HermiT, and finishes on all of
 them within 20 seconds, as HermiT does since 1.4.6.519-eccenca.13, apart from those whose property
 axioms aren't regular, which each of them rejects by its own check.
 

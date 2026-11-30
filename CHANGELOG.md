@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- With a property chain such as `r o r [= t`, a universal restriction over the inverse of `t`, which JFact also adds for a domain of `t`, reaches back along `r`. Only `t` and its super-properties counted as used by the restriction, not the properties of the chain. A test that took its features from the general axioms alone then had `r` and the inverse of `t`, but no property used in both directions, so JFact used subset blocking: it blocked the first `r`-successor by its predecessor before the `r`-`r` path that gives the predecessor the domain was built. With `owl:Thing SubClassOf r some owl:Thing`, `r o r SubPropertyOf t` and `ObjectPropertyDomain(t D)`, JFact missed that every individual is a `D`. The properties of a chain now count as used too. In the property test ontology `p22_0802`, `C2` and `C4` are now equivalent to `owl:Thing`, as HermiT finds. On the three random corpora (11,000 ontologies), `p22_0802` is the only one whose results change. On the benchmarks, and on the 19 of the 46 ORE 2015 classification ontologies with property chains that JFact classifies within 5 minutes, the results and the times are the same. In 5.0.3 already.
+
 ## [5.0.4-eccenca.13] 2026-11-30
 
 ### Fixed
