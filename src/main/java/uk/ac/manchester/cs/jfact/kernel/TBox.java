@@ -3188,6 +3188,12 @@ public class TBox implements Serializable {
                     vRole = v.getRole();
                     List<Role> rolesToExplore = new LinkedList<>();
                     rolesToExplore.add(vRole);
+                    // a universal over a non-simple role reaches along the
+                    // roles of its chains, so they are used too
+                    if (!vRole.isSimple()) {
+                        vRole.getAutomaton().getBase().forEach(st -> st.begin()
+                            .forEach(tr -> rolesToExplore.addAll(tr.begin())));
+                    }
                     while (!rolesToExplore.isEmpty()) {
                         Role roleToExplore = rolesToExplore.remove(0);
                         if ((roleToExplore.getId() != 0 || roleToExplore.isTop())
