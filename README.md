@@ -34,4 +34,4 @@ axioms aren't regular, which each of them rejects by its own check.
 
 ## License
 
-JFact is licensed under the [GNU Lesser General Public License 2.1](http://www.gnu.org/licenses/lgpl-2.1.html), and so are the changes in this fork.
+JFact is licensed under the [GNU Lesser General Public License 2.1](LICENSE), and so are the changes in this fork.
