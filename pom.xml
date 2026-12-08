@@ -14,7 +14,7 @@
 	<groupId>net.sourceforge.owlapi</groupId>
 	<artifactId>jfact</artifactId>
 	<packaging>bundle</packaging>
-	<version>5.0.4-eccenca.14</version>
+	<version>5.0.4-eccenca.15</version>
 	<name>JFact</name>
 	<description>JFact is an OWL DL reasoner, based on FaCT++</description>
 	<url>http://jfact.sourceforge.net</url>
@@ -173,17 +173,6 @@
 					<argLine>-Xmx1024M -Djava.awt.headless=true</argLine>
 				</configuration>
 			</plugin>
-			<plugin>
-				<groupId>org.sonatype.plugins</groupId>
-				<artifactId>nexus-staging-maven-plugin</artifactId>
-				<version>1.6.7</version>
-				<extensions>true</extensions>
-				<configuration>
-					<serverId>ossrh</serverId>
-					<nexusUrl>https://oss.sonatype.org/</nexusUrl>
-					<autoReleaseAfterClose>true</autoReleaseAfterClose>
-				</configuration>
-			</plugin>
 		</plugins>
 	</build>
 
@@ -198,6 +187,21 @@
 		<developerConnection>scm:git:git@github.com:owlcs/jfact.git</developerConnection>
 		<url>https://github.com/owlcs/jfact</url>
 	</scm>
+
+	<!-- This fork is published to the GitHub package registry of its repository;
+		reading from it needs a token with the read:packages scope. -->
+	<distributionManagement>
+		<repository>
+			<id>github</id>
+			<name>GitHub Packages</name>
+			<url>https://maven.pkg.github.com/eccenca/jfact</url>
+		</repository>
+		<snapshotRepository>
+			<id>github</id>
+			<name>GitHub Packages</name>
+			<url>https://maven.pkg.github.com/eccenca/jfact</url>
+		</snapshotRepository>
+	</distributionManagement>
 
 	<dependencies>
 		<dependency>

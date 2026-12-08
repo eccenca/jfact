@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [5.0.4-eccenca.15] 2026-12-08
+
+### Added
+
+- `Taskfile.yaml` for the local build: `task build` builds the jars without running the tests, `task test` runs the test suite, and `task check` does both; `task version` and `task release-notes` print the version and the section of this changelog that belongs to it. `task` alone lists them. It needs [Task](https://taskfile.dev/), Java 25 (the Java version of the environment this reasoner runs in) and Maven 3.9 or later.
+- A GitHub Actions pipeline that runs `task check` on every push to `develop` and on every pull request, and keeps the jars of the run for 90 days. A tag `jfact-<version>` publishes the artifacts to the GitHub package registry of this repository and creates a release whose notes are the section of this changelog of that version. The tests are not repeated when the build of the same commit is already green; when the commit and the tag are pushed together, the release waits for that build.
+
+### Changed
+
+- The artifacts are published to the GitHub package registry of this repository (`https://maven.pkg.github.com/eccenca/jfact`) instead of the Sonatype OSS repository, which has been shut down. Resolving them needs a token with the `read:packages` scope. The `nexus-staging-maven-plugin`, which deployed to that repository, is removed.
+
+### Removed
+
+- `.travis.yml`: Travis has not built this fork, and the pipeline above replaces it.
+
 ## [5.0.4-eccenca.14] 2026-12-01
 
 ### Fixed
